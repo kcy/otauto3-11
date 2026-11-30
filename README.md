@@ -1,4 +1,4 @@
-# levelup联赛半自动及自动赛 — Team 86000A
+# Vex Team 86000A
 
 Driver-control, semi-autonomous and autonomous code for a **VEX IQ (2nd gen)** robot, team **86000A**, for the VEX IQ *Level Up* season.
 
