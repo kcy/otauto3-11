@@ -12,5 +12,9 @@
 #pragma once
 
 // Shuttle trip (src/routines/shuttle.cpp): Load Zone -> toward the bar ->
-// fire on the way -> back to the Load Zone.
+// fire on the way -> back to the Load Zone. Each trip fires at the next
+// distance in tuning::fireDistances.
 Result shuttleTrip();
+
+// The back sensor distance (mm) where the next shuttle trip will fire.
+int shuttleNextFireDistance();

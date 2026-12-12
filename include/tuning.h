@@ -78,14 +78,21 @@ const int cockTimeoutMs = 2300;
 // Semi-Auto shuttle trip (F Up): Load Zone -> bar -> fire -> Load Zone
 // ---------------------------------------------------------------------------
 
-// Where the trip fires, as the back sensor reading (mm) while reversing
-// toward the bar. This is a "momentum" shot: the robot is still moving.
+// Where each trip fires, as the back sensor reading (mm) while reversing
+// toward the bar. Each F Up press uses the next number in the list; after
+// the last one it starts over at the first. A trip that doesn't fire
+// (cancelled or timed out) tries the same number again next time.
+//
+// These are "momentum" shots: the robot is still moving when it fires.
 // Bigger = fires earlier, further from the bar. 65 = fires right at the bar.
 // The wheels keep reversing during the release (shuttleReleaseMs), so the
 // robot travels a little further before it turns around.
 // To find a value: put the robot where it should fire, read Backdis on the
 // brain screen. Change it in steps of about 25 mm and test.
-const int fireDis = 65;
+//
+// You can change, add or remove numbers: the list is counted for you.
+const int fireDistances[] = {405, 290, 175}; // far, midpoint, near
+const int fireDistanceCount = sizeof(fireDistances) / sizeof(fireDistances[0]);
 
 // Where the trip stops in the Load Zone, as the front sensor reading (mm).
 // To find a value: park the robot where it should stop, read Frontdis.

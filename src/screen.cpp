@@ -7,7 +7,8 @@
 //   | Angle      |  -83.0    |
 //   | Frontdis   |   150     |
 //   | Backdis    |    65     |
-//   | Mode       |  Semi     |   (Automation Mode: Shootdis | 470)
+//   | Mode       |  Starter  |   (Semi-Auto: Semi | next fire distance,
+//                                  Automation: Shootdis | 470)
 // ============================================================================
 #include "vex.h"
 
@@ -44,11 +45,16 @@ void drawStatus() {
   if (currentMode == Mode::Automation) {
     Brain.Screen.printAt(16, 100, "Shootdis");
     Brain.Screen.printAt(103, 100, "%4d", tuning::runShootDis);
+  } else if (currentMode == Mode::SemiAuto) {
+    // Mode name on the left, where the next shuttle trip fires on the right
+    Brain.Screen.setPenColor(green);
+    Brain.Screen.printAt(28, 100, "Semi");
+    Brain.Screen.printAt(103, 100, "%4d", shuttleNextFireDistance());
+    Brain.Screen.setPenColor(white);
   } else {
     Brain.Screen.printAt(28, 100, "Mode");
     Brain.Screen.setPenColor(green);
-    Brain.Screen.printAt(88, 100, currentMode == Mode::SemiAuto ? "Semi"
-                                                                : "Starter");
+    Brain.Screen.printAt(88, 100, "Starter");
     Brain.Screen.setPenColor(white);
   }
 }
