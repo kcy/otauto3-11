@@ -212,6 +212,15 @@ int main() {
         }
         intake.stop();
       }
+      // R3 (click the right joystick): cock the catapult
+      if (Controller.ButtonR3.pressing())
+      {
+        cockCatapult();
+        while (Controller.ButtonR3.pressing())
+        {
+          wait(10, msec);
+        }
+      }
       if(Controller.ButtonEUp.pressing()&&arm.position(degrees)>200)
       {
         Brain.Timer.reset();

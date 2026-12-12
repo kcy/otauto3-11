@@ -90,6 +90,7 @@ The rest of this section describes **Automation Mode**, which is the original co
 | R Down | Set level to 2 and lower the arm |
 | F Up | Shoot and drive forward. Only works when `L4 > 1` and arm > 200° |
 | F Down | Shoot and drive back to collect. The path depends on how many times F Down has been pressed (`fdcount` = 1, 2, 3+). Same conditions as F Up |
+| R3 (click the right joystick) | Cock the catapult: pull it back until it stalls (2 s maximum) |
 | E Up (hold > 2 s, arm > 200°) | Retract the launcher and **stop the program** |
 
 F Up and F Down both use the back distance sensor to pick the shot. If the robot is already closer than `run_shootdis + 10` mm, it backs up against the bar and shoots. Otherwise it reverses to `run_shootdis` and shoots while moving.
