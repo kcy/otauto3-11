@@ -73,7 +73,7 @@ Simple driver controls with no automation: no autonomous routines, no distance-s
 | R Down (tap) | Arm all the way down |
 | R Down (hold 0.5 s) | Arm to 270°, the safe height for firing (from above or below) |
 | F Up | Fire, then re-arm. Only works when the arm is above 200°; otherwise the brain beeps |
-| F Down | Cock the catapult |
+| F Down or R3 (click the right joystick) | Cock the catapult |
 | E Up or E Down (hold 0.5 s) | Stop all motors and end the program |
 
 ### Semi-Auto Mode

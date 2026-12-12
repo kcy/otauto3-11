@@ -1044,10 +1044,11 @@ void starterButtons() {
     }
   }
 
-  // F Down: cock the catapult
-  if (Controller.ButtonFDown.pressing()) {
+  // F Down or R3 (click the right joystick): cock the catapult
+  if (Controller.ButtonFDown.pressing() || Controller.ButtonR3.pressing()) {
     cockCatapult();
-    while (Controller.ButtonFDown.pressing()) {
+    while (Controller.ButtonFDown.pressing() ||
+           Controller.ButtonR3.pressing()) {
       wait(10, msec);
     }
   }
