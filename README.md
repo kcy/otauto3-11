@@ -111,7 +111,7 @@ The plan is to build these as routines, each tested on its own Semi-Auto button 
 
 1. Install VS Code with the **VEX Robotics** extension.
 2. Open this folder. The extension reads [.vscode/vex_project_settings.json](.vscode/vex_project_settings.json): platform **IQ2**, language C++, project name `86000A-v2`.
-3. Connect the **brain** over USB (more reliable than going through the controller), then use **Build** / **Download** in the VEX extension. The program goes to **slot 1**.
+3. Connect the **brain** over USB (more reliable than going through the controller), then use **Build** / **Download** in the VEX extension. The program goes to **slot 3**.
 
 Build output goes to `build/`, which git ignores. If the robot seems to run old code, run **Clean**, then Build and Download again.
 
