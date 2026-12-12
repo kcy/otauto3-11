@@ -13,4 +13,4 @@
 
 // Shuttle trip (src/routines/shuttle.cpp): Load Zone -> toward the bar ->
 // fire on the way -> back to the Load Zone.
-void shuttleTrip();
+Result shuttleTrip();

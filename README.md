@@ -17,7 +17,7 @@ HARDWARE   motors, sensors, ports            src/config.cpp
 ```
 
 - **Actions** do one thing with one mechanism: `drive::move()`, `arm::raiseToL4()`, `catapult::fire()`, `intake::start()`.
-- **Routines** are jobs the robot does by itself, built from actions: `shuttleTrip()`.
+- **Routines** are jobs the robot does by itself, built from actions: `shuttleTrip()`. See [How to add a routine](#how-to-add-a-routine).
 - **Modes** connect buttons to actions and routines. Semi-Auto runs routines from buttons; later, Full Auto will run routines one after another.
 
 Two sets of tools keep this simple:
@@ -45,6 +45,67 @@ Two sets of tools keep this simple:
 | `vex/`, `makefile` | VEXcode build system (normally left alone) |
 
 Every `.cpp` and `.h` file starts with a comment saying what it is for, and every function says what it does.
+
+## How to add a routine
+
+A routine is one job the robot does by itself. [src/routines/shuttle.cpp](src/routines/shuttle.cpp) is the example to copy. Five steps:
+
+**1. Write it** in a new file, `src/routines/my_routine.cpp`:
+
+```cpp
+// my_routine.cpp: what this routine does, step by step
+#include "vex.h"
+
+Result myRoutine() {
+  // Safety checks first: if it can't start, say so
+  if (!catapult::armIsClear()) {
+    return Result::NotReady;
+  }
+
+  DriveTakeover takeover; // only if it drives: the joysticks pause until it ends
+
+  // Step 1: start moving, then wait for a sensor (with a time limit)
+  drive::move(50, 50);
+  Result r = waitUntil([] { return frontDistance.objectDistance(mm) <= 200; },
+                       3000);
+  if (r != Result::Done) {
+    return r; // cancelled or timed out: stop here
+  }
+
+  // Step 2: use actions
+  arm::raiseToL4();
+
+  return Result::Done;
+}
+```
+
+The rules every routine follows:
+- **Return a `Result`**: `Done`, `Cancelled`, `TimedOut` or `NotReady`.
+- **Never wait without a time limit.** Use `waitUntil(condition, timeoutMs)`, not a bare `while` loop. It also notices the driver cancelling (left joystick pushed hard).
+- **If it drives, start with `DriveTakeover takeover;`**. The wheels stop and the joysticks get control back when the routine ends, however it ends.
+- **Use actions** (`drive::`, `arm::`, `catapult::`, `intake::`), not motors directly.
+
+**2. List it** in [include/routines.h](include/routines.h): `Result myRoutine();` with a one-line comment.
+
+**3. Put its numbers in** [include/tuning.h](include/tuning.h) (the `200` and `3000` above), with units and how to tune them.
+
+**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. Free inputs in Semi-Auto: **L3** (click the left joystick), the right joystick (Axis B / Axis D) and the Touch LED.
+
+**5. Build, test on the robot, commit.** Test cancelling it too.
+
+### What's next: L4 automation
+
+The plan is to build these as routines, each tested on its own Semi-Auto button first, then chained into Full Auto:
+
+| Routine | Job |
+|---|---|
+| `placeOnL4()` | From a lined-up position, raise the arm and place the Bean Bag |
+| `goToL4()` | Drive to the L4 placing position (distance sensors first; vision later) |
+| `scoreInitialBag()` | `goToL4()` + `placeOnL4()` for the preloaded Bean Bag |
+| `goToYellow()`, `pickUp()` | Find and collect a yellow Bean Bag |
+| `collectAndScoreYellow()` | Chain the routines above for each yellow |
+
+`goToL4()` hides *how* the robot finds the position, so the distance-sensor version can be swapped for a vision version later without changing the routines that use it.
 
 ## Building and downloading
 

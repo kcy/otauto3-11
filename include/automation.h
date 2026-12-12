@@ -19,7 +19,8 @@
 enum class Result {
   Done,      // finished normally
   Cancelled, // the driver cancelled it
-  TimedOut   // something took too long (a sensor never saw what we waited for)
+  TimedOut,  // something took too long (a sensor never saw what we waited for)
+  NotReady   // it couldn't start (for example, the arm was in the way)
 };
 
 // true while the driver pushes the left joystick hard forward or back.
