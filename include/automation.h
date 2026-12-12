@@ -39,6 +39,11 @@ bool cancelRequested();
 //   if (r != Result::Done) return r;   // stop the routine if it didn't work
 Result waitUntil(bool (*condition)(), int timeoutMs);
 
+// Wait for `ms` milliseconds, unless the driver cancels first.
+//   Result::Done       the time passed
+//   Result::Cancelled  the driver cancelled first
+Result waitFor(int ms);
+
 // Takes over the wheels from the joysticks for as long as it exists.
 // Create one at the start of a routine that drives:
 //

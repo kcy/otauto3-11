@@ -89,12 +89,8 @@ const int cockTimeoutMs = 2300;
 // brain screen. Change it in steps of about 25 mm and test.
 //
 // You can change, add or remove numbers: the list is counted for you.
-const int fireDistances[] = {470, 468, 465}; // far to near
+const int fireDistances[] = {470};
 const int fireDistanceCount = sizeof(fireDistances) / sizeof(fireDistances[0]);
-
-// Where the trip stops in the Load Zone, as the front sensor reading (mm).
-// To find a value: park the robot where it should stop, read Frontdis.
-const int loadZoneDis = 150;
 
 // Drive speeds (left, right). The sides differ on purpose: the difference
 // keeps the robot pressed against the wall while it drives.
@@ -104,7 +100,7 @@ const int shuttleReverseRight = -100;
 const int shuttleForwardLeft = 84;
 const int shuttleForwardRight = 100;
 
-// The longest each leg of the trip may take before it gives up (ms).
+// The longest the drive toward the bar may take before it gives up (ms).
 const int shuttleLegTimeoutMs = 3000;
 
 // Shot move: what the wheels do at the moment of firing. Copied from the
@@ -114,13 +110,15 @@ const int shuttleLegTimeoutMs = 3000;
 //      slows to shotBrakeLeft while the right keeps reversing.
 //   2. Pivot: for shotPivotMs, the right side drives forward while the left
 //      nearly stops, turning the robot back toward the wall.
-//   3. Then the robot drives forward to the Load Zone as usual.
+//   3. Forward: drive forward (shuttleForwardLeft/Right) for
+//      shuttleForwardMs, then hand the wheels back to the driver.
 const int shotBrakeLeft = -40;
 const int shotBrakeRight = -100;
 const int shuttleReleaseMs = 180; // how long the catapult release runs (ms)
 const int shotPivotLeft = -10;
 const int shotPivotRight = 100;
 const int shotPivotMs = 330;
+const int shuttleForwardMs = 550;
 
 // ---------------------------------------------------------------------------
 // Driving PID (used by the drive:: functions that hold a heading or turn)

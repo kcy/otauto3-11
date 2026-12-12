@@ -23,6 +23,17 @@ Result waitUntil(bool (*condition)(), int timeoutMs) {
   return Result::Done;
 }
 
+Result waitFor(int ms) {
+  uint32_t start = timer::system();
+  while (timer::system() - start < (uint32_t)ms) {
+    if (cancelRequested()) {
+      return Result::Cancelled;
+    }
+    wait(10, msec);
+  }
+  return Result::Done;
+}
+
 DriveTakeover::DriveTakeover() { drive::autoDriving = true; }
 
 DriveTakeover::~DriveTakeover() {

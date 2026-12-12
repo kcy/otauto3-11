@@ -8,12 +8,13 @@
 //      distance (from tuning::fireDistances).
 //   2. Fire while still moving (a "momentum" shot) with the original
 //      author's shot move: brake one side, then pivot back to the wall.
-//   3. Drive forward until the front sensor reads tuning::loadZoneDis.
-//   4. Finish cocking the catapult.
+//   3. Drive forward for tuning::shuttleForwardMs, then hand the wheels
+//      back to the driver, who drives the rest of the way to the Load Zone.
+//   4. Finish cocking the catapult (the driver can already drive).
 // Each press uses the next fire distance in the list, then starts over.
-// Each leg gives up after tuning::shuttleLegTimeoutMs. If step 1 fails, it
-// doesn't fire, and the next trip tries the same distance again. The driver
-// can cancel at any time by pushing the left joystick hard forward or back.
+// If step 1 gives up (after tuning::shuttleLegTimeoutMs), it doesn't fire,
+// and the next trip tries the same distance again. The driver can cancel at
+// any time by pushing the left joystick hard forward or back.
 //
 // The left and right speeds differ on purpose: the difference keeps the
 // robot pressed against the wall (see tuning.h).
@@ -35,47 +36,48 @@ Result shuttleTrip() {
     return Result::NotReady;
   }
 
-  // From here until the routine ends, the routine drives, not the joysticks.
-  // When it ends (however it ends) the wheels stop and the joysticks are back.
-  DriveTakeover takeover;
+  uint32_t cockingStarted;
+  Result result;
+  {
+    // Inside these { } the routine drives, not the joysticks. At the closing
+    // } the wheels stop and the joysticks get control back, however we leave.
+    DriveTakeover takeover;
 
-  // 1. Reverse toward the bar until we reach this trip's fire distance
-  drive::move(tuning::shuttleReverseLeft, tuning::shuttleReverseRight);
-  Result reachedFirePoint = waitUntil(
-      [] {
-        return backDistance.objectDistance(mm) <= shuttleNextFireDistance();
-      },
-      tuning::shuttleLegTimeoutMs);
-  if (reachedFirePoint != Result::Done) {
-    return reachedFirePoint; // cancelled or timed out: don't fire
-  }
+    // 1. Reverse toward the bar until we reach this trip's fire distance
+    drive::move(tuning::shuttleReverseLeft, tuning::shuttleReverseRight);
+    Result reachedFirePoint = waitUntil(
+        [] {
+          return backDistance.objectDistance(mm) <= shuttleNextFireDistance();
+        },
+        tuning::shuttleLegTimeoutMs);
+    if (reachedFirePoint != Result::Done) {
+      return reachedFirePoint; // cancelled or timed out: don't fire
+    }
 
-  // 2. The shot move (from the original long-range shot, see tuning.h):
-  //    brake one side while the catapult releases, then pivot back toward
-  //    the wall while the catapult starts cocking. Cocking carries on by
-  //    itself while we drive back.
-  intake::stop();
-  drive::move(tuning::shotBrakeLeft, tuning::shotBrakeRight);
-  uint32_t cockingStarted =
-      catapult::releaseAndStartCocking(tuning::shuttleReleaseMs);
-  drive::move(tuning::shotPivotLeft, tuning::shotPivotRight);
-  wait(tuning::shotPivotMs, msec);
+    // 2. The shot move (from the original long-range shot, see tuning.h):
+    //    brake one side while the catapult releases, then pivot back toward
+    //    the wall while the catapult starts cocking. Cocking carries on by
+    //    itself from here.
+    intake::stop();
+    drive::move(tuning::shotBrakeLeft, tuning::shotBrakeRight);
+    cockingStarted = catapult::releaseAndStartCocking(tuning::shuttleReleaseMs);
+    drive::move(tuning::shotPivotLeft, tuning::shotPivotRight);
+    wait(tuning::shotPivotMs, msec);
+
+    // The shot is fired: the next trip uses the next distance (after the last
+    // one, start over at the first).
+    nextShot = (nextShot + 1) % tuning::fireDistanceCount;
+
+    // 3. Drive forward for a moment, then hand back to the driver
+    drive::move(tuning::shuttleForwardLeft, tuning::shuttleForwardRight);
+    result = waitFor(tuning::shuttleForwardMs);
+  } // <- the driver has the wheels again from here
+
   intake::start();
 
-  // The shot is fired: the next trip uses the next distance (after the last
-  // one, start over at the first).
-  nextShot = (nextShot + 1) % tuning::fireDistanceCount;
-
-  // 3. Forward to the Load Zone
-  drive::move(tuning::shuttleForwardLeft, tuning::shuttleForwardRight);
-  Result reachedLoadZone = waitUntil(
-      [] { return frontDistance.objectDistance(mm) <= tuning::loadZoneDis; },
-      tuning::shuttleLegTimeoutMs);
-  drive::move(0, 0);
-
-  // 4. Finish cocking, even if the drive back was cancelled, so the catapult
-  //    is always ready for the next shot.
+  // 4. Finish cocking, even if the trip was cancelled, so the catapult is
+  //    always ready for the next shot.
   catapult::finishCocking(cockingStarted);
 
-  return reachedLoadZone;
+  return result;
 }
