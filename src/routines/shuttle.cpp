@@ -9,7 +9,8 @@
 //   2. Fire while still moving (a "momentum" shot), then start cocking.
 //   3. Drive forward until the front sensor reads tuning::loadZoneDis.
 //   4. Finish cocking the catapult.
-// Each press uses the next fire distance: 405 -> 290 -> 175 -> 405 ...
+// Each press uses the next fire distance: 275 -> 250 -> 225 -> 200 -> 175
+// -> 275 ...
 // Each leg gives up after tuning::shuttleLegTimeoutMs. If step 1 fails, it
 // doesn't fire, and the next trip tries the same distance again. The driver
 // can cancel at any time by pushing the left joystick hard forward or back.

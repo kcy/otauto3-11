@@ -91,7 +91,7 @@ const int cockTimeoutMs = 2300;
 // brain screen. Change it in steps of about 25 mm and test.
 //
 // You can change, add or remove numbers: the list is counted for you.
-const int fireDistances[] = {405, 290, 175}; // far, midpoint, near
+const int fireDistances[] = {275, 250, 225, 200, 175}; // far to near
 const int fireDistanceCount = sizeof(fireDistances) / sizeof(fireDistances[0]);
 
 // Where the trip stops in the Load Zone, as the front sensor reading (mm).

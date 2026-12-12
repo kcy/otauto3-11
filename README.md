@@ -180,7 +180,7 @@ The same controls as Starter Mode, except:
    2. Fires while still reversing (a "momentum" shot), then starts re-cocking the catapult and restarts the conveyor.
    3. Drives forward until the front distance sensor reads `loadZoneDis` (in the Load Zone). Gives up after 3 s.
 
-Each press fires at the next distance in `fireDistances`: **405 mm → 290 mm → 175 mm**, then back to 405. Load in the Load Zone between presses. If a trip doesn't fire (cancelled or timed out), the next press tries the same distance again. The brain screen shows the next fire distance on its last row (`Semi | 405`). To start the sequence over at 405, restart the program.
+Each press fires at the next distance in `fireDistances`: **275 → 250 → 225 → 200 → 175 mm**, then back to 275. Load in the Load Zone between presses. If a trip doesn't fire (cancelled or timed out), the next press tries the same distance again. The brain screen shows the next fire distance on its last row (`Semi | 275`). To start the sequence over at 275, restart the program.
 
 Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds to stay pressed against the wall. The arm must be above 200°, or the brain beeps. Push the left joystick hard forward or back during a trip to cancel it and take back control.
 
@@ -220,7 +220,7 @@ The most common ones:
 
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
-| `fireDistances` | 405, 290, 175 mm | Where each shuttle trip fires while reversing toward the bar, in order. Bigger = fires earlier, further from the bar. You can add or remove numbers | Put the robot where it should fire and read `Backdis` on the screen. Change it in steps of about 25 mm |
+| `fireDistances` | 275, 250, 225, 200, 175 mm | Where each shuttle trip fires while reversing toward the bar, in order. Bigger = fires earlier, further from the bar. You can add or remove numbers | Put the robot where it should fire and read `Backdis` on the screen. Change it in steps of about 25 mm |
 | `loadZoneDis` | 150 mm | Where the shuttle trip stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
 | `shuttleReverseLeft/Right`, `shuttleForwardLeft/Right` | −85/−100, 87/100 | Shuttle speeds. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
