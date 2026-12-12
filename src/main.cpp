@@ -65,6 +65,12 @@ bool semiAutoMode = false;
 // Front distance sensor reading (mm) where the robot stops in the Load Zone.
 // Tune: park the robot where it should stop and read Frontdis on the screen.
 int loadZoneDis = 150;
+// Back distance sensor reading (mm) where the trip fires while reversing
+// toward the bar (a "momentum" shot: the robot is still moving when it fires).
+// Bigger = fires earlier, further from the bar. 65 = fires right at the bar.
+// The wheels keep reversing during the 0.2 s release, so the robot travels a
+// little further before it turns around.
+int fireDis = 65;
 void semiAutoTrip();
 void selectMode();
 void starterButtons();
@@ -923,8 +929,8 @@ static bool tripCancelled() {
 }
 
 // Semi-Auto: one trip, started with F Up once a Bean Bag is loaded.
-// 1. Reverse until the back sensor sees the bar (max 3 s).
-// 2. Fire against the bar, then start re-cocking the catapult.
+// 1. Reverse toward the bar until the back sensor reads fireDis (max 3 s).
+// 2. Fire while still moving, then start re-cocking the catapult.
 // 3. Drive forward until the front sensor reads loadZoneDis (max 3 s).
 // Expects the robot lined up along the wall, as in the Skills shuttle; the
 // uneven left/right speeds (from autoskill) keep it pressed to the wall.
@@ -937,11 +943,11 @@ void semiAutoTrip() {
   }
   ctchas = true; // pause joystick driving while the trip runs
 
-  // 1. Back to the bar
+  // 1. Reverse toward the bar until it is fireDis away
   bool atBar = true;
   move(-85, -100);
   uint32_t start = timer::system();
-  while (backdis.objectDistance(mm) > 65) {
+  while (backdis.objectDistance(mm) > fireDis) {
     if (tripCancelled() || timer::system() - start > 3000) {
       atBar = false;
       break;
@@ -950,7 +956,7 @@ void semiAutoTrip() {
   }
 
   if (atBar) {
-    // 2. Fire while still pushing against the bar, then re-cock
+    // 2. Fire while still reversing (momentum shot), then re-cock
     intake.stop();
     inj.spin(forward, -100, percent);
     wait(0.2, sec);

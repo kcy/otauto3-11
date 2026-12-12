@@ -84,13 +84,15 @@ The same controls as Starter Mode, except:
 - **Only E Down** (hold 0.5 s) stops everything; E Up no longer does.
 - **F Up runs one full catapult trip** between the Load Zone and the bar:
 
-   1. Reverses until the back distance sensor reads under 65 mm (against the bar). Gives up after 3 s.
-   2. Fires against the bar, then starts re-cocking the catapult and restarts the conveyor.
+   1. Reverses toward the bar until the back distance sensor reads `fireDis` or less. Gives up after 3 s (and does not fire).
+   2. Fires while still reversing (a "momentum" shot), then starts re-cocking the catapult and restarts the conveyor.
    3. Drives forward until the front distance sensor reads `loadZoneDis` (in the Load Zone). Gives up after 3 s.
 
 Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds (taken from the Skills shuttle) to stay pressed against the wall. The arm must be above 200°, as in Starter Mode, or the brain beeps. Push the left joystick hard forward or back during a trip to cancel it and take back control.
 
 **Tuning `loadZoneDis`** (top of [src/main.cpp](src/main.cpp), default 150 mm): park the robot where it should stop in the Load Zone, read `Frontdis` on the brain screen and use that number.
+
+**Tuning `fireDis`** (top of [src/main.cpp](src/main.cpp), default 65 mm, which fires right at the bar): raise it to fire earlier, while the robot is further from the bar. Change it in steps of about 25 mm and test. The wheels keep reversing for the 0.2 s release, so the robot ends up a little closer to the bar than `fireDis` before it turns around.
 
 The rest of this section describes **Automation Mode**, which is the original competition code.
 
