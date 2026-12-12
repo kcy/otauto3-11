@@ -8,12 +8,12 @@
 //      distance (from tuning::fireDistances).
 //   2. Fire while still moving (a "momentum" shot) with the original
 //      author's shot move: brake one side, then pivot back to the wall.
-//   3. Drive forward for tuning::shuttleForwardMs, then hand the wheels
-//      back to the driver, who drives the rest of the way to the Load Zone.
+//   3. Drive forward until the front sensor reads tuning::loadZoneDis (back
+//      in the Load Zone), stop, and hand the wheels back to the driver.
 //   4. Finish cocking the catapult (the driver can already drive).
 // Each press uses the next fire distance in the list, then starts over.
-// If step 1 gives up (after tuning::shuttleLegTimeoutMs), it doesn't fire,
-// and the next trip tries the same distance again. The driver can cancel at
+// Each leg gives up after tuning::shuttleLegTimeoutMs. If step 1 gives up,
+// it doesn't fire, and the next trip tries the same distance again. The driver can cancel at
 // any time by pushing the left joystick hard forward or back.
 //
 // The left and right speeds differ on purpose: the difference keeps the
@@ -105,9 +105,11 @@ Result shuttleTrip() {
     // one, start over at the first).
     nextShot = (nextShot + 1) % tuning::fireDistanceCount;
 
-    // 3. Drive forward for a moment, then hand back to the driver
+    // 3. Back to the Load Zone
     drive::move(tuning::shuttleForwardLeft, tuning::shuttleForwardRight);
-    result = waitFor(tuning::shuttleForwardMs);
+    result = waitUntil(
+        [] { return frontDistance.objectDistance(mm) <= tuning::loadZoneDis; },
+        tuning::shuttleLegTimeoutMs);
   } // <- the driver has the wheels again from here
 
   intake::start();

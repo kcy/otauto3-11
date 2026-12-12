@@ -178,7 +178,7 @@ The same controls as Starter Mode, except:
 
    1. Reverses toward the bar until the back distance sensor reads this trip's **fire distance** or less. Gives up after 3 s (and does not fire).
    2. Fires while still reversing (a "momentum" shot), using the original author's **shot move** from the Automation long-range shot: the left side brakes to −40 while the catapult releases (180 ms), then the robot pivots back toward the wall (−10 / 100 for 330 ms) while the catapult starts re-cocking. Then the conveyor restarts.
-   3. Drives forward for 0.55 s (`shuttleForwardMs`), then **hands control back to the driver**, who drives the rest of the way to the Load Zone. The catapult finishes cocking while you drive.
+   3. Drives forward until the front distance sensor reads `loadZoneDis` (back in the **Load Zone**), stops, and hands control back to the driver. Gives up after 3 s. The catapult finishes cocking after that.
 
 Each trip fires when the back sensor reads **470 mm** (`fireDistances`). That setting is a list: add more numbers and each press uses the next one, then starts over. If a trip doesn't fire (cancelled or timed out), the next press tries the same distance again. The brain screen shows the next fire distance on its last row (`Semi | 470`).
 
@@ -239,7 +239,7 @@ The most common ones:
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
 | `fireDistances` | 470 mm | Where each shuttle trip fires while reversing toward the bar, in order. Bigger = fires earlier, further from the bar. You can add or remove numbers | Put the robot where it should fire and read `Backdis` on the screen. Change it in steps of about 25 mm |
-| `shuttleForwardMs` | 550 ms | How long the trip drives forward after firing before handing control back | |
+| `loadZoneDis` | 150 mm | Where the shuttle trip stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
 | `shuttleReverseLeft/Right`, `shuttleForwardLeft/Right` | −86/−100, 84/100 | Shuttle speeds. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
 | `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The shot move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
