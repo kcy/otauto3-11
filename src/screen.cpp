@@ -1,0 +1,56 @@
+// ============================================================================
+// screen.cpp: drawing the status screen
+// ----------------------------------------------------------------------------
+// The IQ brain screen is 160 x 108 pixels. The layout is a table:
+//
+//   |        86000A          |
+//   | Angle      |  -83.0    |
+//   | Frontdis   |   150     |
+//   | Backdis    |    65     |
+//   | Mode       |  Semi     |   (Automation Mode: Shootdis | 470)
+// ============================================================================
+#include "vex.h"
+
+namespace screen {
+
+void drawStatus() {
+  Brain.Screen.setCursor(1, 1);
+  Brain.Screen.clearScreen();
+
+  // Table lines
+  Brain.Screen.setPenColor(purple);
+  Brain.Screen.drawLine(0, 0, 159, 0);
+  Brain.Screen.drawLine(0, 21, 159, 21);
+  Brain.Screen.drawLine(0, 43, 159, 43);
+  Brain.Screen.drawLine(0, 64, 159, 64);
+  Brain.Screen.drawLine(0, 86, 159, 86);
+  Brain.Screen.drawLine(0, 107, 159, 107);
+  Brain.Screen.drawLine(0, 0, 0, 108);
+  Brain.Screen.drawLine(80, 21, 80, 108);
+  Brain.Screen.drawLine(159, 0, 159, 108);
+
+  Brain.Screen.setFont(mono15);
+  Brain.Screen.setPenColor(orange);
+  Brain.Screen.printAt(50, 15, teamNumber);
+
+  Brain.Screen.setPenColor(white);
+  Brain.Screen.printAt(21, 36, "Angle");
+  Brain.Screen.printAt(96, 36, "%6.1f", BrainInertial.rotation(degrees));
+  Brain.Screen.printAt(16, 57, "Frontdis");
+  Brain.Screen.printAt(103, 57, "%4.0f", frontDistance.objectDistance(mm));
+  Brain.Screen.printAt(20, 79, "Backdis");
+  Brain.Screen.printAt(103, 79, "%4.0f", backDistance.objectDistance(mm));
+
+  if (currentMode == Mode::Automation) {
+    Brain.Screen.printAt(16, 100, "Shootdis");
+    Brain.Screen.printAt(103, 100, "%4d", tuning::runShootDis);
+  } else {
+    Brain.Screen.printAt(28, 100, "Mode");
+    Brain.Screen.setPenColor(green);
+    Brain.Screen.printAt(88, 100, currentMode == Mode::SemiAuto ? "Semi"
+                                                                : "Starter");
+    Brain.Screen.setPenColor(white);
+  }
+}
+
+} // namespace screen
