@@ -83,15 +83,13 @@ const int cockTimeoutMs = 2300;
 // the last one it starts over at the first. A trip that doesn't fire
 // (cancelled or timed out) tries the same number again next time.
 //
-// These are "momentum" shots: the robot is still moving when it fires.
-// Bigger = fires earlier, further from the bar. 65 = fires right at the bar.
-// The wheels keep reversing during the release (shuttleReleaseMs), so the
-// robot travels a little further before it turns around.
+// These are "momentum" shots: the robot is still moving when it fires (see
+// "Shot move" below). Bigger = fires earlier, further from the bar.
 // To find a value: put the robot where it should fire, read Backdis on the
 // brain screen. Change it in steps of about 25 mm and test.
 //
 // You can change, add or remove numbers: the list is counted for you.
-const int fireDistances[] = {275, 250, 225, 200, 175}; // far to near
+const int fireDistances[] = {470, 468, 465}; // far to near
 const int fireDistanceCount = sizeof(fireDistances) / sizeof(fireDistances[0]);
 
 // Where the trip stops in the Load Zone, as the front sensor reading (mm).
@@ -100,16 +98,29 @@ const int loadZoneDis = 150;
 
 // Drive speeds (left, right). The sides differ on purpose: the difference
 // keeps the robot pressed against the wall while it drives.
-const int shuttleReverseLeft = -85;
+// (These match the original long-range shot.)
+const int shuttleReverseLeft = -86;
 const int shuttleReverseRight = -100;
-const int shuttleForwardLeft = 87;
+const int shuttleForwardLeft = 84;
 const int shuttleForwardRight = 100;
 
 // The longest each leg of the trip may take before it gives up (ms).
 const int shuttleLegTimeoutMs = 3000;
 
-// How long the catapult release runs during a trip (ms).
-const int shuttleReleaseMs = 200;
+// Shot move: what the wheels do at the moment of firing. Copied from the
+// original author's long-range shot (Automation Mode F Up), which was tuned
+// for firing at about 470 mm:
+//   1. Brake: while the catapult releases (shuttleReleaseMs), the left side
+//      slows to shotBrakeLeft while the right keeps reversing.
+//   2. Pivot: for shotPivotMs, the right side drives forward while the left
+//      nearly stops, turning the robot back toward the wall.
+//   3. Then the robot drives forward to the Load Zone as usual.
+const int shotBrakeLeft = -40;
+const int shotBrakeRight = -100;
+const int shuttleReleaseMs = 180; // how long the catapult release runs (ms)
+const int shotPivotLeft = -10;
+const int shotPivotRight = 100;
+const int shotPivotMs = 330;
 
 // ---------------------------------------------------------------------------
 // Driving PID (used by the drive:: functions that hold a heading or turn)

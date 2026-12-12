@@ -19,7 +19,7 @@ extern Mode currentMode;
 
 // Show the mode menu on the brain screen and return the mode picked.
 // Arrows move, Check confirms; after 3 s with no input it starts the
-// highlighted mode (Starter unless moved).
+// highlighted mode (Semi-Auto unless moved).
 Mode chooseModeOnScreen();
 
 // Run Starter or Semi-Auto Mode (whichever currentMode says). Never returns.

@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Brain buttons: Left arrow moves up the list, Right arrow moves down, Check
 // confirms. With no input for 3 seconds it starts the highlighted mode
-// (Starter by default), so nobody ends up in Automation by accident.
+// (Semi-Auto by default), so nobody ends up in Automation by accident.
 // ============================================================================
 #include "vex.h"
 
@@ -12,7 +12,7 @@ Mode currentMode = Mode::Starter;
 Mode chooseModeOnScreen() {
   const char *names[3] = {"Starter", "Semi-Auto", "Automation"};
   const Mode modes[3] = {Mode::Starter, Mode::SemiAuto, Mode::Automation};
-  int choice = 0; // index into names/modes: 0 = Starter
+  int choice = 1; // index into names/modes: starts on 1 = Semi-Auto
 
   // The program is started by pressing Check, so it may still be held when
   // we get here. Wait for every brain button to be released first, or that

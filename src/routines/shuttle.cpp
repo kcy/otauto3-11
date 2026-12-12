@@ -6,11 +6,11 @@
 // Start in the Load Zone with a Bean Bag loaded, lined up along the wall.
 //   1. Reverse toward the bar until the back sensor reads this trip's fire
 //      distance (from tuning::fireDistances).
-//   2. Fire while still moving (a "momentum" shot), then start cocking.
+//   2. Fire while still moving (a "momentum" shot) with the original
+//      author's shot move: brake one side, then pivot back to the wall.
 //   3. Drive forward until the front sensor reads tuning::loadZoneDis.
 //   4. Finish cocking the catapult.
-// Each press uses the next fire distance: 275 -> 250 -> 225 -> 200 -> 175
-// -> 275 ...
+// Each press uses the next fire distance in the list, then starts over.
 // Each leg gives up after tuning::shuttleLegTimeoutMs. If step 1 fails, it
 // doesn't fire, and the next trip tries the same distance again. The driver
 // can cancel at any time by pushing the left joystick hard forward or back.
@@ -50,11 +50,16 @@ Result shuttleTrip() {
     return reachedFirePoint; // cancelled or timed out: don't fire
   }
 
-  // 2. Fire while still reversing, then start cocking. Cocking carries on by
+  // 2. The shot move (from the original long-range shot, see tuning.h):
+  //    brake one side while the catapult releases, then pivot back toward
+  //    the wall while the catapult starts cocking. Cocking carries on by
   //    itself while we drive back.
   intake::stop();
+  drive::move(tuning::shotBrakeLeft, tuning::shotBrakeRight);
   uint32_t cockingStarted =
       catapult::releaseAndStartCocking(tuning::shuttleReleaseMs);
+  drive::move(tuning::shotPivotLeft, tuning::shotPivotRight);
+  wait(tuning::shotPivotMs, msec);
   intake::start();
 
   // The shot is fired: the next trip uses the next distance (after the last
