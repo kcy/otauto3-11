@@ -239,7 +239,7 @@ The most common ones:
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
 | `fireDistances` | 470 mm | Where each shuttle trip fires while reversing toward the bar, in order. Bigger = fires earlier, further from the bar. You can add or remove numbers | Put the robot where it should fire and read `Backdis` on the screen. Change it in steps of about 25 mm |
-| `loadZoneDis` | 150 mm | Where the shuttle trip stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
+| `loadZoneDis` | 182 mm | Where the shuttle trip stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
 | `shuttleReverseLeft/Right`, `shuttleForwardLeft/Right` | −86/−100, 84/100 | Shuttle speeds. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
 | `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The shot move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |

@@ -103,7 +103,7 @@ const int shuttleForwardRight = 100;
 // Where the trip stops in the Load Zone, as the front sensor reading (mm).
 // To find a value: park the robot where it should stop, read Frontdis on the
 // brain screen and use that number.
-const int loadZoneDis = 150;
+const int loadZoneDis = 182;
 
 // The longest each leg (to the bar, back to the Load Zone) may take before
 // it gives up (ms).
