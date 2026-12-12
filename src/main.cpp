@@ -59,6 +59,13 @@ bool autoinjstate = false;
 // Starter Mode: simple driver controls with no automation (see README).
 // Chosen on the brain screen at startup; Automation Mode is the original code.
 bool starterMode = true;
+// Semi-Auto Mode: Starter controls, except F Up runs one full trip
+// (back to the bar, fire, forward to the Load Zone). starterMode is also true.
+bool semiAutoMode = false;
+// Front distance sensor reading (mm) where the robot stops in the Load Zone.
+// Tune: park the robot where it should stop and read Frontdis on the screen.
+int loadZoneDis = 150;
+void semiAutoTrip();
 void selectMode();
 void starterButtons();
 void starterArmButtons();
@@ -422,7 +429,7 @@ int L4thred() {
     if (starterMode) {
       Brain.Screen.printAt(28, 100, "Mode");
       Brain.Screen.setPenColor(green);
-      Brain.Screen.printAt(88, 100, "Starter");
+      Brain.Screen.printAt(88, 100, semiAutoMode ? "Semi" : "Starter");
       Brain.Screen.setPenColor(white);
     } else {
       Brain.Screen.printAt(16, 100, "Shootdis");
@@ -842,11 +849,13 @@ void putL4() {
 // Starter Mode
 // ---------------------------------------------------------------------------
 
-// Startup menu on the brain screen. Left/Up arrow = Starter, Right/Down
-// arrow = Automation, Check = confirm. With no input for 3 seconds it starts
-// in Starter, so nobody ends up in Automation by accident.
+// Startup menu on the brain screen: Starter, Semi-Auto, Automation.
+// Left/Up arrow moves up the list, Right/Down arrow moves down, Check
+// confirms. With no input for 3 seconds it starts in the highlighted mode
+// (Starter by default), so nobody ends up in Automation by accident.
 void selectMode() {
-  starterMode = true;
+  const char *names[3] = {"Starter", "Semi-Auto", "Automation"};
+  int choice = 0; // 0 = Starter, 1 = Semi-Auto, 2 = Automation
   // The program is started by pressing Check, so it may still be held when
   // we get here. Wait for every brain button to be released first, or that
   // press would count as "confirm" and skip the menu.
@@ -856,11 +865,17 @@ void selectMode() {
   }
   uint32_t deadline = timer::system() + 3000;
   while (timer::system() < deadline) {
-    if (Brain.buttonLeft.pressing()) {
-      starterMode = true;
-      deadline = timer::system() + 3000;
-    } else if (Brain.buttonRight.pressing()) {
-      starterMode = false;
+    if (Brain.buttonLeft.pressing() || Brain.buttonRight.pressing()) {
+      // One step per press: wait for the release so holding doesn't scroll
+      bool up = Brain.buttonLeft.pressing();
+      while (Brain.buttonLeft.pressing() || Brain.buttonRight.pressing()) {
+        wait(10, msec);
+      }
+      if (up && choice > 0) {
+        choice--;
+      } else if (!up && choice < 2) {
+        choice++;
+      }
       deadline = timer::system() + 3000;
     } else if (Brain.buttonCheck.pressing()) {
       while (Brain.buttonCheck.pressing()) {
@@ -873,17 +888,90 @@ void selectMode() {
     Brain.Screen.clearScreen();
     Brain.Screen.setFont(mono15);
     Brain.Screen.setPenColor(orange);
-    Brain.Screen.printAt(10, 18, "Pick a mode:");
-    Brain.Screen.setPenColor(starterMode ? green : white);
-    Brain.Screen.printAt(10, 42, starterMode ? "> Starter" : "  Starter");
-    Brain.Screen.setPenColor(starterMode ? white : green);
-    Brain.Screen.printAt(10, 62, starterMode ? "  Automation" : "> Automation");
+    Brain.Screen.printAt(10, 16, "Pick a mode:");
+    for (int i = 0; i < 3; i++) {
+      Brain.Screen.setPenColor(i == choice ? green : white);
+      int y = 36 + 17 * i;
+      if (i == choice) {
+        Brain.Screen.printAt(10, y, ">");
+      }
+      Brain.Screen.printAt(26, y, names[i]);
+    }
     Brain.Screen.setPenColor(white);
     Brain.Screen.printAt(10, 90, "Arrows, Check=OK");
     Brain.Screen.printAt(10, 106, "Starting in %d", secondsLeft);
     wait(50, msec);
   }
+  starterMode = (choice != 2);
+  semiAutoMode = (choice == 1);
   Brain.Screen.clearScreen();
+}
+
+// Semi-Auto: true while the driver pushes the left joystick hard forward or
+// back, which cancels a trip (same gesture that cancels Automation routines).
+static bool tripCancelled() {
+  return Controller.AxisA.position() > 90 || Controller.AxisA.position() < -90;
+}
+
+// Semi-Auto: one trip, started with F Up once a Bean Bag is loaded.
+// 1. Reverse until the back sensor sees the bar (max 3 s).
+// 2. Fire against the bar, then start re-cocking the catapult.
+// 3. Drive forward until the front sensor reads loadZoneDis (max 3 s).
+// Expects the robot lined up along the wall, as in the Skills shuttle; the
+// uneven left/right speeds (from autoskill) keep it pressed to the wall.
+// Pushing the left joystick hard cancels and hands control back.
+void semiAutoTrip() {
+  // Same safety lock as Starter: arm must be clear of the catapult
+  if (arm.position(degrees) <= 200) {
+    Brain.playNote(3, 1, 300);
+    return;
+  }
+  ctchas = true; // pause joystick driving while the trip runs
+
+  // 1. Back to the bar
+  bool atBar = true;
+  move(-85, -100);
+  uint32_t start = timer::system();
+  while (backdis.objectDistance(mm) > 65) {
+    if (tripCancelled() || timer::system() - start > 3000) {
+      atBar = false;
+      break;
+    }
+    wait(10, msec);
+  }
+
+  if (atBar) {
+    // 2. Fire while still pushing against the bar, then re-cock
+    intake.stop();
+    inj.spin(forward, -100, percent);
+    wait(0.2, sec);
+    inj.spin(forward, 100, percent);
+    uint32_t cockStart = timer::system();
+    intake.spin(forward, 100, percent);
+
+    // 3. Forward to the Load Zone
+    move(87, 100);
+    start = timer::system();
+    while (frontdis.objectDistance(mm) > loadZoneDis) {
+      if (tripCancelled() || timer::system() - start > 3000) {
+        break;
+      }
+      wait(10, msec);
+    }
+    move(0, 0);
+
+    // Finish re-cocking: wait for the catapult to stall at its stop
+    while (timer::system() - cockStart < 300) {
+      wait(10, msec);
+    }
+    while (inj.velocity(rpm) > 3 && timer::system() - cockStart < 2300) {
+      wait(10, msec);
+    }
+    inj.stop();
+  }
+
+  move(0, 0);
+  ctchas = false; // hand driving back to the joystick
 }
 
 // Main-loop buttons in Starter Mode: conveyor, catapult and the stop buttons.
@@ -904,10 +992,25 @@ void starterButtons() {
     intake.stop();
   }
 
-  // E Up or E Down held for 0.5 s: stop everything
-  if (Controller.ButtonEUp.pressing() || Controller.ButtonEDown.pressing()) {
+  // Semi-Auto only: E Up fires in place (no driving), then re-cocks.
+  // Same arm lock as F Up in Starter: arm above 200 degrees or beep.
+  if (semiAutoMode && Controller.ButtonEUp.pressing()) {
+    if (arm.position(degrees) > 200) {
+      autoinj();
+    } else {
+      Brain.playNote(3, 1, 300);
+    }
+    while (Controller.ButtonEUp.pressing()) {
+      wait(10, msec);
+    }
+  }
+
+  // Held for 0.5 s: stop everything. Starter: E Up or E Down.
+  // Semi-Auto: E Down only (E Up fires).
+  bool stopUp = !semiAutoMode && Controller.ButtonEUp.pressing();
+  if (stopUp || Controller.ButtonEDown.pressing()) {
     uint32_t start = timer::system();
-    while (Controller.ButtonEUp.pressing() ||
+    while ((!semiAutoMode && Controller.ButtonEUp.pressing()) ||
            Controller.ButtonEDown.pressing()) {
       if (timer::system() - start >= 500) {
         stopEverything();
@@ -918,8 +1021,11 @@ void starterButtons() {
 
   // F Up: fire, then re-arm. Only when the arm is high enough to be clear
   // of the catapult (above 200 degrees); otherwise beep and do nothing.
+  // In Semi-Auto Mode, F Up runs a whole trip instead (see semiAutoTrip).
   if (Controller.ButtonFUp.pressing()) {
-    if (arm.position(degrees) > 200) {
+    if (semiAutoMode) {
+      semiAutoTrip();
+    } else if (arm.position(degrees) > 200) {
       autoinj();
     } else {
       Brain.playNote(3, 1, 300);

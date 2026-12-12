@@ -31,8 +31,8 @@ Defined in [src/config.cpp](src/config.cpp):
 |---|---|---|---|
 | Arm | `arm` | 1 | no |
 | Touch LED | `TouchLED` | 2 | — |
-| Front distance sensor | `frontdis` | 4 | — |
-| Back distance sensor | `backdis` | 5 | — |
+| Front distance sensor (faces the Load Zone) | `frontdis` | 5 | — |
+| Back distance sensor (faces the bar) | `backdis` | 4 | — |
 | Intake / conveyor | `intake` | 6 | no |
 | Left drive motor | `leftM` | 7 | yes |
 | Launcher motor (left) | `injL` | 8 | no |
@@ -50,15 +50,15 @@ Drivetrain: 2.5 in wheels, 1:2 motor-to-wheel gearing. Distances in the motion f
 When the program starts, the brain:
 
 1. Sets the heading to 0. Inertial calibration is commented out in `main()`, so keep the robot still and square at startup.
-2. Shows a **mode menu**: pick **Starter** or **Automation** with the brain's arrow buttons and confirm with Check. With no input for 3 seconds it starts in Starter.
+2. Shows a **mode menu**: pick **Starter**, **Semi-Auto** or **Automation** with the brain's arrow buttons (Left moves up, Right moves down) and confirm with Check. With no input for 3 seconds it starts in the highlighted mode (Starter unless you moved it).
 3. Homes the mechanisms. The arm and launcher run until they stall (or for at most 2 seconds each, so a disconnected or miswired motor can't freeze startup), then the arm encoder is zeroed.
 4. Starts three background tasks: `autorun` (waits for an auto routine to be triggered), `chas` (joystick driving) and `L4thred` (arm buttons and screen display).
 
-The brain screen shows the team number, the heading, both distance sensor readings and the current `run_shootdis` (in Starter Mode, the last row shows the mode instead).
+The brain screen shows the team number, the heading, both distance sensor readings and the current `run_shootdis` (in Starter and Semi-Auto Mode, the last row shows the mode instead: `Starter` or `Semi`).
 
 ## Controls
 
-There are two modes, chosen at startup.
+There are three modes, chosen at startup.
 
 ### Starter Mode
 
@@ -75,6 +75,22 @@ Simple driver controls with no automation: no autonomous routines, no distance-s
 | F Up | Fire, then re-arm. Only works when the arm is above 200°; otherwise the brain beeps |
 | F Down | Cock the catapult |
 | E Up or E Down (hold 0.5 s) | Stop all motors and end the program |
+
+### Semi-Auto Mode
+
+The same controls as Starter Mode, except:
+
+- **E Up fires the catapult in place** (no driving), then re-cocks it. The arm must be above 200° or the brain beeps.
+- **Only E Down** (hold 0.5 s) stops everything; E Up no longer does.
+- **F Up runs one full catapult trip** between the Load Zone and the bar:
+
+   1. Reverses until the back distance sensor reads under 65 mm (against the bar). Gives up after 3 s.
+   2. Fires against the bar, then starts re-cocking the catapult and restarts the conveyor.
+   3. Drives forward until the front distance sensor reads `loadZoneDis` (in the Load Zone). Gives up after 3 s.
+
+Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds (taken from the Skills shuttle) to stay pressed against the wall. The arm must be above 200°, as in Starter Mode, or the brain beeps. Push the left joystick hard forward or back during a trip to cancel it and take back control.
+
+**Tuning `loadZoneDis`** (top of [src/main.cpp](src/main.cpp), default 150 mm): park the robot where it should stop in the Load Zone, read `Frontdis` on the brain screen and use that number.
 
 The rest of this section describes **Automation Mode**, which is the original competition code.
 
