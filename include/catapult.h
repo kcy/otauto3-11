@@ -22,8 +22,8 @@ bool armIsClear();
 void fire();
 
 // Fire only if the arm is clear; otherwise beep and do nothing.
-// Returns true if it fired.
-bool fireIfArmClear();
+// Use this one for button presses.
+void fireIfArmClear();
 
 // Cock the catapult: pull it back until it stops (tuning::cockTimeoutMs max).
 void cock();

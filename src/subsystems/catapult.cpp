@@ -23,13 +23,12 @@ void fire() {
   catapultMotors.stop();
 }
 
-bool fireIfArmClear() {
+void fireIfArmClear() {
   if (!armIsClear()) {
     Brain.playNote(3, 1, 300); // low beep: "not allowed"
-    return false;
+    return;
   }
   fire();
-  return true;
 }
 
 void cock() {

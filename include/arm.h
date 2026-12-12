@@ -12,9 +12,12 @@ namespace arm {
 // Raise the arm to the top (L4) and wait until it gets there.
 void raiseToL4();
 
+// Raise the arm to L4, then hold it there.
+void raiseToL4AndHold();
+
 // Lower the arm until it stops at the bottom (2 s max). The arm counts as
-// down when it slows below `stallRpm`.
-void lower(double stallRpm);
+// down when it slows below tuning::armDownStallRpm.
+void lower();
 
 // Start moving the arm to the firing height (tuning::armFiringHeight).
 // Returns straight away; the arm keeps moving on its own.

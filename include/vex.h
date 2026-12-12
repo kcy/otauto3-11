@@ -7,9 +7,10 @@
 // The layers, from bottom to top (each uses only the ones below it):
 //   HARDWARE  config.h               motors and sensors
 //   TUNING    tuning.h               numbers to adjust
-//   ACTIONS   drive.h, arm.h, catapult.h, intake.h, screen.h
+//   ACTIONS   drive.h, arm.h, catapult.h, intake.h, screen.h,
+//             automation.h (tools for routines: Result, waitUntil, DriveTakeover)
 //   ROUTINES  routines.h             automation pieces
-//   MODES     modes.h                which button does what
+//   MODES     modes.h, controls.h    which button does what
 // ============================================================================
 #ifndef VEX_H_
 #define VEX_H_
@@ -31,8 +32,11 @@
 #include "intake.h"
 #include "screen.h"
 
+#include "automation.h"
+
 #include "routines.h"
 
+#include "controls.h"
 #include "modes.h"
 
 #endif

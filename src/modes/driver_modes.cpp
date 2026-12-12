@@ -1,21 +1,18 @@
 // ============================================================================
 // driver_modes.cpp: Starter Mode and Semi-Auto Mode controls
 // ----------------------------------------------------------------------------
-// Both modes share the same buttons, except (Semi-Auto only):
-//   F Up  runs a shuttle trip instead of just firing
-//   E Up  fires in place instead of being a stop button
+// The button maps below read like the controls tables in README.md. To change
+// what a button does, change its line here.
 //
-// Three loops run at the same time:
-//   driveTask      joystick driving
-//   armTask        arm buttons (R Up / R Down) and the brain screen
-//   runDriverMode  everything else (conveyor, catapult, trips, stop)
-// The arm has its own loop so it can move while the catapult is busy.
+// Four loops run at the same time, so one slow job doesn't freeze the rest:
+//   driveTask      joystick driving (pauses while a routine drives)
+//   armTask        arm buttons, so the arm can move while the catapult works
+//   screenTask     the brain screen
+//   runDriverMode  all other buttons; a routine runs here until it finishes
 // ============================================================================
 #include "vex.h"
 
 namespace {
-
-bool isSemiAuto() { return currentMode == Mode::SemiAuto; }
 
 // Stop all motors and end the program.
 void stopEverything() {
@@ -27,109 +24,68 @@ void stopEverything() {
   Brain.programStop();
 }
 
-// Joystick driving, unless a routine is driving.
+// ---------------------------------------------------------------------------
+// Button maps
+// ---------------------------------------------------------------------------
+
+// Buttons that work the same in Starter and Semi-Auto.
+void sharedButtons() {
+  onPress(Controller.ButtonLUp, intake::start);                     // conveyor on
+  whileHeld(Controller.ButtonLDown, intake::reverse, intake::stop); // conveyor reverse
+  onPress(Controller.ButtonFDown, catapult::cock);
+  onPress(Controller.ButtonR3, catapult::cock); // click the right joystick
+}
+
+void starterButtons() {
+  sharedButtons();
+  onPress(Controller.ButtonFUp, catapult::fireIfArmClear);
+  onHold(Controller.ButtonEUp, 500, stopEverything);
+  onHold(Controller.ButtonEDown, 500, stopEverything);
+}
+
+void semiAutoButtons() {
+  sharedButtons();
+  onPress(Controller.ButtonFUp, shuttleTrip); // routine: one shuttle trip
+  onPress(Controller.ButtonEUp, catapult::fireIfArmClear);
+  onHold(Controller.ButtonEDown, 500, stopEverything);
+}
+
+// Arm buttons (same in both modes). They have their own loop: see armTask.
+void armButtons() {
+  onPress(Controller.ButtonRUp, arm::raiseToL4AndHold);
+  // R Down: tap = all the way down; hold 0.5 s = firing height
+  tapOrHold(Controller.ButtonRDown, 500, arm::lower,
+            arm::startMovingToFiringHeight);
+}
+
+// ---------------------------------------------------------------------------
+// The loops
+// ---------------------------------------------------------------------------
+
 int driveTask() {
   while (1) {
-    if (drive::autoDriving == false) {
-      drive::driverControl(false);
+    if (!drive::autoDriving) {
+      drive::driverControl(false); // false = no wall-run assist
     }
     wait(10, msec);
   }
   return 0;
 }
 
-// Arm buttons, plus the brain screen.
-//   R Up          arm up to L4 (the top) and stay there
-//   R Down tap    arm all the way down
-//   R Down hold   (0.5 s) arm to firing height, from above or below
 int armTask() {
   while (1) {
-    wait(30, msec);
-    screen::drawStatus();
-
-    if (Controller.ButtonRUp.pressing()) {
-      while (Controller.ButtonRUp.pressing()) {
-        wait(10, msec);
-      }
-      arm::raiseToL4();
-      armMotor.stop(hold);
-    } else if (Controller.ButtonRDown.pressing()) {
-      uint32_t start = timer::system();
-      bool held = false;
-      while (Controller.ButtonRDown.pressing()) {
-        if (!held && timer::system() - start >= 500) {
-          held = true;
-          arm::startMovingToFiringHeight();
-        }
-        wait(10, msec);
-      }
-      if (!held) {
-        arm::lower(tuning::armDownStallRpm);
-      }
-    }
+    armButtons();
+    wait(10, msec);
   }
+  return 0;
 }
 
-// One pass over the conveyor, catapult and stop buttons. Each action
-// finishes before the next button is read.
-void checkButtons() {
-  // L Up: conveyor forward (starts when the button is released)
-  // L Down: conveyor in reverse while held
-  if (Controller.ButtonLUp.pressing()) {
-    while (Controller.ButtonLUp.pressing()) {
-      wait(10, msec);
-    }
-    intake::start();
-  } else if (Controller.ButtonLDown.pressing()) {
-    while (Controller.ButtonLDown.pressing()) {
-      intake::reverse();
-      wait(10, msec);
-    }
-    intake::stop();
+int screenTask() {
+  while (1) {
+    screen::drawStatus();
+    wait(30, msec);
   }
-
-  // Semi-Auto only: E Up fires in place (no driving), then re-cocks.
-  if (isSemiAuto() && Controller.ButtonEUp.pressing()) {
-    catapult::fireIfArmClear();
-    while (Controller.ButtonEUp.pressing()) {
-      wait(10, msec);
-    }
-  }
-
-  // Held for 0.5 s: stop everything. Starter: E Up or E Down.
-  // Semi-Auto: E Down only (E Up fires).
-  bool stopUp = !isSemiAuto() && Controller.ButtonEUp.pressing();
-  if (stopUp || Controller.ButtonEDown.pressing()) {
-    uint32_t start = timer::system();
-    while ((!isSemiAuto() && Controller.ButtonEUp.pressing()) ||
-           Controller.ButtonEDown.pressing()) {
-      if (timer::system() - start >= 500) {
-        stopEverything();
-      }
-      wait(10, msec);
-    }
-  }
-
-  // F Up: Starter fires (if the arm is clear); Semi-Auto runs a shuttle trip.
-  if (Controller.ButtonFUp.pressing()) {
-    if (isSemiAuto()) {
-      shuttleTrip();
-    } else {
-      catapult::fireIfArmClear();
-    }
-    while (Controller.ButtonFUp.pressing()) {
-      wait(10, msec);
-    }
-  }
-
-  // F Down or R3 (click the right joystick): cock the catapult
-  if (Controller.ButtonFDown.pressing() || Controller.ButtonR3.pressing()) {
-    catapult::cock();
-    while (Controller.ButtonFDown.pressing() ||
-           Controller.ButtonR3.pressing()) {
-      wait(10, msec);
-    }
-  }
+  return 0;
 }
 
 } // namespace
@@ -137,9 +93,14 @@ void checkButtons() {
 void runDriverMode() {
   vex::task drivingLoop(driveTask);
   vex::task armLoop(armTask);
+  vex::task screenLoop(screenTask);
   while (1) {
     arm::updateBrakeMode();
-    checkButtons();
+    if (currentMode == Mode::SemiAuto) {
+      semiAutoButtons();
+    } else {
+      starterButtons();
+    }
     wait(10, msec);
   }
 }

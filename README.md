@@ -20,6 +20,11 @@ HARDWARE   motors, sensors, ports            src/config.cpp
 - **Routines** are jobs the robot does by itself, built from actions: `shuttleTrip()`.
 - **Modes** connect buttons to actions and routines. Semi-Auto runs routines from buttons; later, Full Auto will run routines one after another.
 
+Two sets of tools keep this simple:
+
+- **Routine tools** ([include/automation.h](include/automation.h)): every routine returns a `Result` (`Done`, `Cancelled` or `TimedOut`), waits with `waitUntil(condition, timeoutMs)` (which has a time limit and notices the driver cancelling), and takes over the wheels with a `DriveTakeover` (which gives them back automatically when the routine ends).
+- **Button maps** ([include/controls.h](include/controls.h)): `onPress`, `whileHeld`, `onHold` and `tapOrHold` connect a button to an action in one line, so each mode's controls read like a table. See [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp).
+
 | Path | What it holds |
 |---|---|
 | [src/main.cpp](src/main.cpp) | Where the program starts: setup, mode menu, homing, then runs the mode |
@@ -32,7 +37,9 @@ HARDWARE   motors, sensors, ports            src/config.cpp
 | [src/screen.cpp](src/screen.cpp) | The status screen on the brain |
 | [src/routines/](src/routines/) | Automation pieces, one per file (listed in [include/routines.h](include/routines.h)) |
 | [src/modes/mode_menu.cpp](src/modes/mode_menu.cpp) | The startup menu where you pick a mode |
-| [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp) | Starter and Semi-Auto controls |
+| [src/automation.cpp](src/automation.cpp) | Routine tools: `Result`, `waitUntil`, `DriveTakeover`, `cancelRequested` |
+| [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp) | Starter and Semi-Auto button maps |
+| [src/modes/controls.cpp](src/modes/controls.cpp) | Button helpers: `onPress`, `whileHeld`, `onHold`, `tapOrHold` |
 | [src/legacy/legacy_automation.cpp](src/legacy/legacy_automation.cpp) | The original Automation Mode, kept working until Full Auto is rebuilt from routines |
 | [include/vex.h](include/vex.h) | Include this at the top of every `.cpp` file: it includes everything else |
 | `vex/`, `makefile` | VEXcode build system (normally left alone) |
@@ -91,7 +98,7 @@ Simple driver controls with no automation.
 | Input | Action |
 |---|---|
 | Joysticks | Arcade drive (Axis A forward/back, Axis C turn) |
-| L Up (press and release) | Conveyor on, forward |
+| L Up | Conveyor on, forward |
 | L Down (hold) | Conveyor in reverse; stops on release |
 | R Up | Arm up to L4 (the top) and stay there |
 | R Down (tap) | Arm all the way down |

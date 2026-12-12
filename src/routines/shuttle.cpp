@@ -13,13 +13,6 @@
 // ============================================================================
 #include "vex.h"
 
-namespace {
-// true while the driver pushes the left joystick hard forward or back
-bool cancelRequested() {
-  return Controller.AxisA.position() > 90 || Controller.AxisA.position() < -90;
-}
-} // namespace
-
 void shuttleTrip() {
   // Safety: the arm must be clear of the catapult
   if (!catapult::armIsClear()) {

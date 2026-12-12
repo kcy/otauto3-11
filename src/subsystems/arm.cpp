@@ -20,11 +20,16 @@ void raiseToL4() {
   wait(100, msec);
 }
 
-void lower(double stallRpm) {
+void raiseToL4AndHold() {
+  raiseToL4();
+  armMotor.stop(hold);
+}
+
+void lower() {
   armMotor.spin(forward, -100, percent);
   wait(400, msec); // give it time to start moving before checking its speed
   uint32_t start = timer::system();
-  while (fabs(armMotor.velocity(rpm)) > stallRpm &&
+  while (fabs(armMotor.velocity(rpm)) > tuning::armDownStallRpm &&
          timer::system() - start < 2000) {
     wait(10, msec);
   }
