@@ -1,8 +1,8 @@
-# levelup联赛半自动及自动赛 — Team 86000A
+# Level Up: driver, semi-auto and autonomous code — Team 86000A
 
 Driver-control, semi-autonomous and autonomous code for a **VEX IQ (2nd gen)** robot, team **86000A**, for the VEX IQ *Level Up* season.
 
-Code comments are in Chinese, with English translations on the line below each one (`// EN: ...`).
+The original code was written by Shen Qiang ("Mr. No-Rush") with Chinese comments; the comments are now in English only.
 
 ## Project layout
 
@@ -18,7 +18,7 @@ Code comments are in Chinese, with English translations on the line below each o
 ## Building and downloading
 
 1. Install VS Code with the **VEX Robotics** extension.
-2. Open this folder. The extension reads [.vscode/vex_project_settings.json](.vscode/vex_project_settings.json): platform **IQ2**, language C++, project name `simple-86000A`.
+2. Open this folder. The extension reads [.vscode/vex_project_settings.json](.vscode/vex_project_settings.json): platform **IQ2**, language C++, project name `86000A-v2`.
 3. Connect the brain or controller over USB, then use **Build** / **Download** in the VEX extension. The program goes to **slot 1**.
 
 Build output goes to `build/`, which git ignores.
