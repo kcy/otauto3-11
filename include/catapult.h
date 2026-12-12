@@ -36,6 +36,8 @@ uint32_t releaseAndStartCocking(int releaseMs);
 
 // Wait until the catapult is cocked, then stop its motors. `cockingStarted`
 // is the time returned by releaseAndStartCocking().
-void finishCocking(uint32_t cockingStarted);
+// Returns how long cocking took, in ms (tuning::cockTimeoutMs if it never
+// stalled).
+int finishCocking(uint32_t cockingStarted);
 
 } // namespace catapult

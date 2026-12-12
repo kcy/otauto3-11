@@ -25,9 +25,38 @@ namespace {
 // Which number in tuning::fireDistances the next trip uses (0 = the first).
 // It moves on only after a shot has actually fired.
 int nextShot = 0;
+
+// The shot readout (see routines.h). The two readings are updated every time
+// reachedFireDistance() checks the sensor.
+ShotRecord record;
+int latestReading = 0;
+int readingBefore = 0;
+
+// true once the back sensor reads this trip's fire distance or less.
+bool reachedFireDistance() {
+  readingBefore = latestReading;
+  latestReading = backDistance.objectDistance(mm);
+  return latestReading <= shuttleNextFireDistance();
+}
+
+// Print the shot readout as one line to the VEX terminal in VS Code (comma
+// separated, so it can be pasted into a spreadsheet). The header line comes
+// before the first shot.
+void printShot(const ShotRecord &shot) {
+  if (shot.number == 1) {
+    printf("shot,firedAt,readingBefore,leftRpm,rightRpm,battery%%,batteryMv,"
+           "heading,cockMs\n");
+  }
+  printf("%d,%d,%d,%d,%d,%d,%d,%d,%d\n", shot.number, shot.firedAt,
+         shot.readingBefore, shot.leftRpm, shot.rightRpm, shot.batteryPercent,
+         shot.batteryMillivolts, (int)shot.heading, shot.cockMs);
+  fflush(stdout);
+}
 } // namespace
 
 int shuttleNextFireDistance() { return tuning::fireDistances[nextShot]; }
+
+const ShotRecord &lastShot() { return record; }
 
 Result shuttleTrip() {
   // Safety check before anything moves: the arm must be clear of the catapult
@@ -45,14 +74,22 @@ Result shuttleTrip() {
 
     // 1. Reverse toward the bar until we reach this trip's fire distance
     drive::move(tuning::shuttleReverseLeft, tuning::shuttleReverseRight);
-    Result reachedFirePoint = waitUntil(
-        [] {
-          return backDistance.objectDistance(mm) <= shuttleNextFireDistance();
-        },
-        tuning::shuttleLegTimeoutMs);
+    latestReading = backDistance.objectDistance(mm);
+    Result reachedFirePoint =
+        waitUntil(reachedFireDistance, tuning::shuttleLegTimeoutMs);
     if (reachedFirePoint != Result::Done) {
       return reachedFirePoint; // cancelled or timed out: don't fire
     }
+
+    // Shot readout: note everything at the moment of firing
+    record.number++;
+    record.firedAt = latestReading;
+    record.readingBefore = readingBefore;
+    record.leftRpm = leftDrive.velocity(rpm);
+    record.rightRpm = rightDrive.velocity(rpm);
+    record.batteryPercent = Brain.Battery.capacity();
+    record.batteryMillivolts = Brain.Battery.voltage(volt) * 1000;
+    record.heading = BrainInertial.rotation(degrees);
 
     // 2. The shot move (from the original long-range shot, see tuning.h):
     //    brake one side while the catapult releases, then pivot back toward
@@ -77,7 +114,8 @@ Result shuttleTrip() {
 
   // 4. Finish cocking, even if the trip was cancelled, so the catapult is
   //    always ready for the next shot.
-  catapult::finishCocking(cockingStarted);
+  record.cockMs = catapult::finishCocking(cockingStarted);
+  printShot(record);
 
   return result;
 }

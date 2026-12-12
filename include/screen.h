@@ -12,4 +12,12 @@ namespace screen {
 // Call it every 30 ms or so from a loop.
 void drawStatus();
 
+// Draw the "Last shot" page: the shot readout from the last shuttle trip
+// (see ShotRecord in routines.h).
+void drawLastShot();
+
+// Check the brain's arrow buttons (Left = status page, Right = last shot
+// page) and draw the page that is showing. Call it every 30 ms or so.
+void update();
+
 } // namespace screen

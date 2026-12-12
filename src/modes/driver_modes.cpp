@@ -7,7 +7,7 @@
 // Four loops run at the same time, so one slow job doesn't freeze the rest:
 //   driveTask      joystick driving (pauses while a routine drives)
 //   armTask        arm buttons, so the arm can move while the catapult works
-//   screenTask     the brain screen
+//   screenTask     the brain screen (arrow buttons switch pages)
 //   runDriverMode  all other buttons; a routine runs here until it finishes
 // ============================================================================
 #include "vex.h"
@@ -82,7 +82,7 @@ int armTask() {
 
 int screenTask() {
   while (1) {
-    screen::drawStatus();
+    screen::update(); // arrows switch between status and last-shot pages
     wait(30, msec);
   }
   return 0;

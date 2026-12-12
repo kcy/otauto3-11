@@ -43,7 +43,7 @@ uint32_t releaseAndStartCocking(int releaseMs) {
   return timer::system();
 }
 
-void finishCocking(uint32_t cockingStarted) {
+int finishCocking(uint32_t cockingStarted) {
   // Give the motors 300 ms to speed up, so "slow" really means "stalled"
   while (timer::system() - cockingStarted < 300) {
     wait(10, msec);
@@ -53,6 +53,7 @@ void finishCocking(uint32_t cockingStarted) {
     wait(10, msec);
   }
   catapultMotors.stop();
+  return timer::system() - cockingStarted;
 }
 
 } // namespace catapult

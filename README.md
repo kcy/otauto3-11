@@ -184,6 +184,24 @@ Each trip fires when the back sensor reads **470 mm** (`fireDistances`). That se
 
 Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds to stay pressed against the wall. The arm must be above 200°, or the brain beeps. Push the left joystick hard forward or back during a trip to cancel it and take back control.
 
+### Shot readout (finding out why shots land differently)
+
+Every shuttle shot records what the robot measured at the moment it fired:
+
+| Shown | Meaning | If misses follow this number… |
+|---|---|---|
+| `Fired 462 p488` | Back sensor reading that triggered the shot, and the reading just before it (mm) | the robot fires from different spots: drive slower, or fire based on wheel distance |
+| `L-298 R-341` | Left and right wheel speeds (rpm) | the robot's speed varies: lower the reverse speed below 100% so the motors can hold it steady |
+| `Batt 86% 7.9V` | Battery charge | the battery is the cause: always practice and compete on a full battery |
+| `Cock 740ms` | How long the catapult took to cock again | the catapult or its rubber bands aren't behaving the same each time |
+| `Head -84.5` | Heading (degrees) | the robot's angle against the wall varies (left/right misses) |
+
+**Where to see it:**
+- **Brain screen:** press the brain's **Right arrow** for the "Last shot" page, **Left arrow** to go back to the status page (Starter and Semi-Auto).
+- **VEX terminal in VS Code:** one comma-separated line per shot (with a header line before the first shot), ready to paste into a spreadsheet. The brain must be connected to the computer; see [Building and downloading](#building-and-downloading).
+
+**How to use it:** with a full battery and a fixed fire distance, take 15–20 shots. After each one, write down the readout and where the bag landed (hit / short / long / left / right). Then look for the number that changes when the shot misses, and fix that first.
+
 ### Automation Mode (the original competition code)
 
 **Driving**

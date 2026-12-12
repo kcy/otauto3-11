@@ -9,6 +9,9 @@
 //   | Backdis    |    65     |
 //   | Mode       |  Starter  |   (Semi-Auto: Semi | next fire distance,
 //                                  Automation: Shootdis | 470)
+//
+// In Starter and Semi-Auto, the brain's Right arrow switches to the
+// "Last shot" page (the shot readout) and the Left arrow switches back.
 // ============================================================================
 #include "vex.h"
 
@@ -56,6 +59,48 @@ void drawStatus() {
     Brain.Screen.setPenColor(green);
     Brain.Screen.printAt(88, 100, "Starter");
     Brain.Screen.setPenColor(white);
+  }
+}
+
+void drawLastShot() {
+  const ShotRecord &shot = lastShot();
+  Brain.Screen.setCursor(1, 1);
+  Brain.Screen.clearScreen();
+  Brain.Screen.setFont(mono15);
+
+  Brain.Screen.setPenColor(orange);
+  if (shot.number == 0) {
+    Brain.Screen.printAt(4, 15, "Last shot");
+    Brain.Screen.setPenColor(white);
+    Brain.Screen.printAt(4, 40, "No shot yet");
+    Brain.Screen.printAt(4, 104, "< status");
+    return;
+  }
+  Brain.Screen.printAt(4, 15, "Last shot #%d", shot.number);
+
+  Brain.Screen.setPenColor(white);
+  Brain.Screen.printAt(4, 33, "Fired %d p%d", shot.firedAt, shot.readingBefore);
+  Brain.Screen.printAt(4, 50, "L%d R%d", shot.leftRpm, shot.rightRpm);
+  Brain.Screen.printAt(4, 67, "Batt %d%% %.1fV", shot.batteryPercent,
+                       shot.batteryMillivolts / 1000.0);
+  Brain.Screen.printAt(4, 84, "Cock %dms", shot.cockMs);
+  Brain.Screen.printAt(4, 101, "Head %.1f", shot.heading);
+}
+
+namespace {
+bool showingLastShot = false;
+} // namespace
+
+void update() {
+  if (Brain.buttonRight.pressing()) {
+    showingLastShot = true;
+  } else if (Brain.buttonLeft.pressing()) {
+    showingLastShot = false;
+  }
+  if (showingLastShot) {
+    drawLastShot();
+  } else {
+    drawStatus();
   }
 }
 
