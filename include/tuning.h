@@ -80,11 +80,18 @@ const double armDownStallRpm = 8;
 // Fire button: how long the motors spin backward to release the catapult.
 const int fireReleaseMs = 300;
 
-// Cocking: the catapult counts as cocked when its motors slow below
-// cockedStallRpm (it is pushing against its stop). cockTimeoutMs is the
-// longest it will try, in case it never stops.
-const double cockedStallRpm = 3;
+// Cocking: the catapult counts as cocked when its motors have STOPPED MOVING
+// (it is pushing against its stop): less than cockStillDegrees of movement
+// in the last cockStillMs. Near the end of the pull the rubber bands are
+// tight and the motors slow down, but they are still moving, so they keep
+// pulling. (The old rule, "slower than 3 rpm", stopped too early about half
+// the time.) cockTimeoutMs is the longest it will try, in case it never stops.
+const double cockStillDegrees = 3;
+const int cockStillMs = 250;
 const int cockTimeoutMs = 2300;
+// Only used by the fire button's own cocking (until it shares the cocking
+// code with everything else).
+const double cockedStallRpm = 3;
 
 // ---------------------------------------------------------------------------
 // Semi-Auto trips: Load Zone -> shot -> Load Zone

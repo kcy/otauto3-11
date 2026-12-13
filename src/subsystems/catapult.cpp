@@ -1,8 +1,8 @@
 // ============================================================================
 // catapult.cpp: how firing and cocking work
 // ----------------------------------------------------------------------------
-// See include/catapult.h. "Stalled" below means the motors have slowed almost
-// to a stop because the catapult is pushing against its end position.
+// See include/catapult.h. "Cocked" means the motors have stopped moving
+// because the catapult is pushing against its end stop.
 //
 // Every cock is measured and printed to the VEX terminal as one line:
 //   cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,currentMilliamps
@@ -101,17 +101,32 @@ void releaseAndStartCocking(int releaseMs) {
 }
 
 int finishCocking() {
-  // Give the motors 300 ms to speed up, so "slow" really means "stalled"
+  // Give the motors 300 ms to get going before checking for "stopped"
   while (timer::system() - cockingStarted < 300) {
     wait(10, msec);
   }
-  while (catapultMotors.velocity(rpm) > tuning::cockedStallRpm &&
-         timer::system() - cockingStarted < (uint32_t)tuning::cockTimeoutMs) {
+  // Cocked = the motors have stopped moving: they have moved less than
+  // cockStillDegrees in the last cockStillMs. Each time they move further
+  // than that, start the count again from there.
+  double lastMovedPosition = catapultMotors.position(degrees);
+  uint32_t lastMovedTime = timer::system();
+  while (true) {
+    uint32_t now = timer::system();
+    double position = catapultMotors.position(degrees);
+    if (fabs(position - lastMovedPosition) >= tuning::cockStillDegrees) {
+      lastMovedPosition = position; // still moving
+      lastMovedTime = now;
+    }
+    if (now - lastMovedTime >= (uint32_t)tuning::cockStillMs) {
+      finishAndReport("still"); // stopped against the end stop: cocked
+      break;
+    }
+    if (now - cockingStarted >= (uint32_t)tuning::cockTimeoutMs) {
+      finishAndReport("timeout");
+      break;
+    }
     wait(10, msec);
   }
-  bool timedOut =
-      timer::system() - cockingStarted >= (uint32_t)tuning::cockTimeoutMs;
-  finishAndReport(timedOut ? "timeout" : "slow");
   return report.ms;
 }
 
