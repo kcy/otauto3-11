@@ -72,6 +72,15 @@ int main() {
   currentMode = chooseModeOnScreen();
   Brain.playNote(6, 5, 300);
 
+  // Say hello on the VEX terminal, so you can check that printing from the
+  // brain reaches the computer (see "Checking the VEX terminal" in README.md)
+  printf("86000A v2 started: %s mode\n",
+         currentMode == Mode::Starter      ? "Starter"
+         : currentMode == Mode::SemiAuto   ? "Semi-Auto"
+         : currentMode == Mode::Automation ? "Automation"
+                                           : "Teach");
+  fflush(stdout);
+
   // 4. Home the mechanisms
   homeMechanisms();
 

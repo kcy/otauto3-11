@@ -243,7 +243,13 @@ void printWhenTouched() {
     return;
   }
   if (segments == 0) {
-    lowBeep();
+    // Nothing recorded: print a test line, to check the terminal works
+    static int testNumber = 0;
+    testNumber++;
+    printf("// terminal test %d: Teach Mode, no segments recorded yet\n",
+           testNumber);
+    fflush(stdout);
+    highBeep();
     return;
   }
 

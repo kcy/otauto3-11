@@ -274,6 +274,17 @@ Each replay also prints one line to the VEX terminal.
 | Different every time | Wheels slipping, or the corrections need tuning: drive the path slower, or adjust `replayDistanceKp` / `replayHeadingKp` |
 | Veers further off the path the longer it runs | A correction is pushing the wrong way: tell Claude, it is a one-line fix |
 
+**Checking the VEX terminal**
+
+Printing from the brain shows up in VS Code's **Interactive Terminal** (not the Log Terminal, which shows builds and downloads). To check it works before you rely on it:
+
+1. Connect the brain to the computer with USB (or the controller, linked to the brain).
+2. In VS Code settings, under VEX, **Enable User Terminal** must be set to Enable.
+3. Open the Interactive Terminal, then start the program. One line appears as soon as a mode is picked: `86000A v2 started: Teach mode`.
+4. In Teach Mode with nothing recorded, each tap of the Touch LED prints a numbered line: `// terminal test 1: ...`. Tap it a few times; every tap should add a line.
+
+If nothing appears: close VEXcode IQ and any other program that might be holding the brain's connection, unplug and replug the cable, and try again with the terminal already open.
+
 **Keeping a recording**
 
 1. Without stopping the program, connect the computer (see [Building and downloading](#building-and-downloading)) and open the VEX terminal in VS Code.

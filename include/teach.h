@@ -34,7 +34,8 @@ void replayLastSegment();
 void replayAllSegments();
 
 // Call this every loop: when the Touch LED is tapped, it prints every
-// segment to the VEX terminal as code, ready to paste.
+// segment to the VEX terminal as code, ready to paste. With nothing
+// recorded, it prints one numbered test line (to check the terminal works).
 void printWhenTouched();
 
 // What the recorder is doing right now (for the brain screen).
