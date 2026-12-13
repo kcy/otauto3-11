@@ -12,16 +12,20 @@
 namespace {
 ShotRecord record;
 
-// Print the readout as one line. The header line comes before the first shot.
+// Print the readout as one line, starting with "shot" (cock lines start with
+// "cock"), so the two kinds can be filtered apart in a spreadsheet. The
+// header line comes before the first shot.
 void printShot(const ShotRecord &shot) {
   if (shot.number == 1) {
-    printf("shot,kind,firedAt,readingBefore,leftRpm,rightRpm,battery%%,"
-           "batteryMv,heading,cockMs\n");
+    printf("shot,number,kind,firedAt,readingBefore,leftRpm,rightRpm,"
+           "battery%%,batteryMv,heading,cockMs,cockTravelDeg,cockStoppedBy,"
+           "motorTempC\n");
   }
-  printf("%d,%s,%d,%d,%d,%d,%d,%d,%d,%d\n", shot.number, shot.kind,
-         shot.firedAt, shot.readingBefore, shot.leftRpm, shot.rightRpm,
-         shot.batteryPercent, shot.batteryMillivolts, (int)shot.heading,
-         shot.cockMs);
+  printf("shot,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d\n", shot.number,
+         shot.kind, shot.firedAt, shot.readingBefore, shot.leftRpm,
+         shot.rightRpm, shot.batteryPercent, shot.batteryMillivolts,
+         (int)shot.heading, shot.cockMs, shot.cockTravel, shot.cockStoppedBy,
+         shot.cockMotorTempC);
   fflush(stdout);
 }
 } // namespace
@@ -43,5 +47,9 @@ void recordShotFired(const char *kind, int firedAt, int readingBefore) {
 
 void finishShot() {
   record.cockMs = catapult::finishCocking();
+  const catapult::CockReport &cock = catapult::lastCock();
+  record.cockTravel = cock.travelDegrees;
+  record.cockStoppedBy = cock.stoppedBy;
+  record.cockMotorTempC = cock.motorTempC;
   printShot(record);
 }

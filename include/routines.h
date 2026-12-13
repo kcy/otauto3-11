@@ -65,6 +65,9 @@ struct ShotRecord {
   int batteryMillivolts = 0;
   double heading = 0;      // degrees, when it fired
   int cockMs = 0;          // how long the catapult took to cock again (ms)
+  int cockTravel = 0;      // how far the catapult motors pulled back (degrees)
+  const char *cockStoppedBy = ""; // why cocking stopped (see catapult::CockReport)
+  int cockMotorTempC = 0;  // catapult motor temperature after cocking (Celsius)
 };
 
 // The last shot's readout (number == 0 until the first shot).

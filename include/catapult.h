@@ -1,9 +1,12 @@
 // ============================================================================
 // catapult.h: firing and cocking the catapult
 // ----------------------------------------------------------------------------
-// How the catapult works: its motors spin BACKWARD to release it (fire), and
-// FORWARD to pull it back again (cock it) until it stops against its end
-// position. "Cocked" means pulled back and ready to fire.
+// How the catapult works: a ratchet. Its motors spin FORWARD to pull it back
+// (cock it); the ratchet holds it there. Spinning BACKWARD moves a lever that
+// releases the ratchet, and the catapult fires all at once. "Cocked" means
+// pulled back to its end stop and ready to fire.
+//
+// Every cock is measured (see CockReport) and printed to the VEX terminal.
 //
 // Layer: ACTIONS
 // ============================================================================
@@ -30,18 +33,27 @@ void cock();
 
 // Fire by spinning backward for `releaseMs`, then START pulling back and
 // return straight away (the robot can drive while it cocks). Finish with
-// finishCocking(), passing the time this returned.
-// Returns the time (timer::system(), ms) when cocking started.
-uint32_t releaseAndStartCocking(int releaseMs);
+// finishCocking().
+void releaseAndStartCocking(int releaseMs);
 
-// The same, using the time the last releaseAndStartCocking() started pulling
-// back. Use this when the shot and the wait are in different routines.
+// Wait until the catapult is cocked, then stop its motors.
+// Returns how long cocking took, in ms.
 int finishCocking();
 
-// Wait until the catapult is cocked, then stop its motors. `cockingStarted`
-// is the time returned by releaseAndStartCocking().
-// Returns how long cocking took, in ms (tuning::cockTimeoutMs if it never
-// stalled).
-int finishCocking(uint32_t cockingStarted);
+// What the robot measured during one cock. Use it to check that every cock
+// pulls all the way back (the same travel every time).
+struct CockReport {
+  int number = 0;              // cock count since the program started
+  const char *source = "";     // what asked for it: "button", "fire", "shot", "startup"
+  int releaseDegrees = 0;      // how far the motors turned backward to release (0 = no release)
+  int travelDegrees = 0;       // how far the motors turned forward while cocking
+  int ms = 0;                  // how long cocking took
+  const char *stoppedBy = "";  // why it stopped: "slow", "still" or "timeout"
+  int motorTempC = 0;          // the warmer catapult motor's temperature (Celsius)
+  double currentAmps = 0;      // motor current just before stopping (high = pushing hard)
+};
+
+// The last cock's measurements (number == 0 until the first cock).
+const CockReport &lastCock();
 
 } // namespace catapult

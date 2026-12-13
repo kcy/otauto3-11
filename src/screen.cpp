@@ -91,8 +91,13 @@ void drawLastShot() {
   Brain.Screen.printAt(4, 50, "L%d R%d", shot.leftRpm, shot.rightRpm);
   Brain.Screen.printAt(4, 67, "Batt %d%% %.1fV", shot.batteryPercent,
                        shot.batteryMillivolts / 1000.0);
-  Brain.Screen.printAt(4, 84, "Cock %dms", shot.cockMs);
-  Brain.Screen.printAt(4, 101, "Head %.1f", shot.heading);
+  // Cock: how far it pulled back (degrees), how long it took, and why it
+  // stopped (first letter: s = slow/still, t = timeout)
+  Brain.Screen.printAt(4, 84, "Cock %dd %.1fs %c", shot.cockTravel,
+                       shot.cockMs / 1000.0,
+                       shot.cockStoppedBy[0] ? shot.cockStoppedBy[0] : '-');
+  Brain.Screen.printAt(4, 101, "Head %.0f %dC", shot.heading,
+                       shot.cockMotorTempC);
 }
 
 void drawTeach() {
