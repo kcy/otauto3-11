@@ -89,9 +89,6 @@ const int fireReleaseMs = 300;
 const double cockStillDegrees = 3;
 const int cockStillMs = 250;
 const int cockTimeoutMs = 2300;
-// Only used by the fire button's own cocking (until it shares the cocking
-// code with everything else).
-const double cockedStallRpm = 3;
 
 // ---------------------------------------------------------------------------
 // Semi-Auto trips: Load Zone -> shot -> Load Zone

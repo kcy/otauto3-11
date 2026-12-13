@@ -75,11 +75,7 @@ bool armIsClear() {
 void fire() {
   release(tuning::fireReleaseMs);
   startCocking("fire");
-  wait(300, msec); // give the motors time to speed up before checking speed
-  while (catapultMotors.velocity(rpm) > 2) { // until it stalls (cocked)
-    wait(10, msec);
-  }
-  finishAndReport("slow");
+  finishCocking();
 }
 
 void fireIfArmClear() {
@@ -92,6 +88,11 @@ void fireIfArmClear() {
 
 void cock() {
   startCocking("button");
+  finishCocking();
+}
+
+void cockAtStartup() {
+  startCocking("startup");
   finishCocking();
 }
 

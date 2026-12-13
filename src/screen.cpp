@@ -92,7 +92,7 @@ void drawLastShot() {
   Brain.Screen.printAt(4, 67, "Batt %d%% %.1fV", shot.batteryPercent,
                        shot.batteryMillivolts / 1000.0);
   // Cock: how far it pulled back (degrees), how long it took, and why it
-  // stopped (first letter: s = slow/still, t = timeout)
+  // stopped (first letter: s = still, i.e. cocked; t = timeout)
   Brain.Screen.printAt(4, 84, "Cock %dd %.1fs %c", shot.cockTravel,
                        shot.cockMs / 1000.0,
                        shot.cockStoppedBy[0] ? shot.cockStoppedBy[0] : '-');

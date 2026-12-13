@@ -31,6 +31,9 @@ void fireIfArmClear();
 // Cock the catapult: pull it back until it stops (tuning::cockTimeoutMs max).
 void cock();
 
+// The same, for startup homing (reported as "startup" in the cock log).
+void cockAtStartup();
+
 // Fire by spinning backward for `releaseMs`, then START pulling back and
 // return straight away (the robot can drive while it cocks). Finish with
 // finishCocking().
@@ -48,7 +51,7 @@ struct CockReport {
   int releaseDegrees = 0;      // how far the motors turned backward to release (0 = no release)
   int travelDegrees = 0;       // how far the motors turned forward while cocking
   int ms = 0;                  // how long cocking took
-  const char *stoppedBy = "";  // why it stopped: "slow", "still" or "timeout"
+  const char *stoppedBy = "";  // why it stopped: "still" (cocked) or "timeout"
   int motorTempC = 0;          // the warmer catapult motor's temperature (Celsius)
   double currentAmps = 0;      // motor current just before stopping (high = pushing hard)
 };

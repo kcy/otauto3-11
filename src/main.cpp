@@ -22,20 +22,15 @@ namespace {
 //   - nudge the arm up so the catapult can move freely
 //   - cock the catapult (pull it back until it stops)
 //   - lower the arm until it stops, then call that position 0 degrees
-// Each step gives up after 2 s, so a disconnected motor can't freeze startup.
+// Each step gives up after about 2 s (the catapult after tuning::cockTimeoutMs),
+// so a disconnected motor can't freeze startup.
 void homeMechanisms() {
   touchLED.setColor(green);
   armMotor.spin(forward, 100, percent);
   wait(0.2, sec);
   armMotor.stop();
 
-  catapultMotors.spin(forward, 100, percent);
-  wait(0.3, sec);
-  Brain.Timer.reset();
-  while (catapultMotors.velocity(rpm) > 3 && Brain.Timer.value() < 2.0) {
-    wait(10, msec);
-  }
-  catapultMotors.stop();
+  catapult::cockAtStartup(); // same cocking as everywhere else
 
   armMotor.spin(forward, -100, percent);
   wait(0.2, sec);
