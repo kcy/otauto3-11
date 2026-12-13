@@ -199,4 +199,12 @@ const double motorDegreesPerInch = 22.5;
 // long-range shots fire. Closer than runShootDis + 10 = shoot against the bar.
 const int runShootDis = 470;
 
+// Finding the L4 post (qualification routine, checkpoints 4 and 6): while the
+// robot turns, the front sensor "sees" the post when it reads less than this
+// (mm). Bigger = sees the post from further away, but may also see other
+// things. To find a value: point the robot at the post from where the
+// routine looks for it and read Frontdis on the brain screen; use a number a
+// little bigger than that.
+const int l4PostSeenDis = 260;
+
 } // namespace tuning

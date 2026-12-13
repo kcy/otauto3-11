@@ -386,7 +386,11 @@ int driveTask() {
   return 0;
 }
 
-// Qualification (teamwork) routine.
+// Qualification (teamwork) routine: place the preload and two field yellows
+// on L4. The CHECKPOINT comments mark each step, so "it went wrong at
+// checkpoint 4" points to one block. The numbers were tuned on the original
+// author's robot. Every heading is measured from where the robot pointed
+// when the Touch LED was pressed.
 void autoqualification() {
   // Qualification routine: initialize the mechanisms, then handle the field targets in order
   drive::setHeadingPid(0.4, 0.01, 1);
@@ -396,15 +400,23 @@ void autoqualification() {
   BrainInertial.resetRotation();
   BrainInertial.setRotation(0, degrees);
   intakeMotor.spin(forward, 100, percent);
+
+  // CHECKPOINT 1: drive to L4. About 10 in forward, curving to heading -37,
+  // with the arm rising slowly.
   armMotor.spin(forward, 30, percent);
   drive::forDistance(-37, 30, 5, false);
   drive::forTime(-37, 34, 0.7, true);
+
+  // CHECKPOINT 2: place the preload. Arm to the top, then back down.
   arm::raiseToL4();
   L4 = 1;
   armMotor.setVelocity(100, percent);
   armMotor.spinToPosition(0, degrees, false);
   // drive::forTime(-28, -20, 0.2, true);
   // rightDrive.setVelocity(40, percent);
+
+  // CHECKPOINT 3: collect yellow 1. Swing right (right wheel backs up), drive
+  // 3.5 in forward over the yellow with the intake on, then back up.
   rightDrive.setPosition(0, degrees);
   rightDrive.setVelocity(70, percent);
   rightDrive.spinToPosition(-73, degrees, true);
@@ -423,17 +435,24 @@ void autoqualification() {
   //drive::forTime(-25,22,1.3,false);
   //drive::turnTo(-28);
   //drive::move(-25,25);
+
+  // CHECKPOINT 4: find the L4 post. Turn left slowly until the front sensor
+  // sees the post (closer than tuning::l4PostSeenDis), keep turning until it
+  // loses it again, then stop. No time limit: cancel if it keeps spinning.
   leftDrive.setVelocity(-26, rpm);
   rightDrive.setVelocity(26, rpm);
-  while (frontDistance.objectDistance(mm) > 260) {
+  while (frontDistance.objectDistance(mm) > tuning::l4PostSeenDis) {
     wait(2, msec);
   }
-  while (frontDistance.objectDistance(mm) < 260) {
+  while (frontDistance.objectDistance(mm) < tuning::l4PostSeenDis) {
     wait(2, msec);
   }
   leftDrive.stop(hold);
   rightDrive.stop(hold);
   wait(0.3, seconds);
+
+  // CHECKPOINT 5: place yellow 1. Drive in for 0.4 s steering to heading -30
+  // with the arm rising, tip the yellow onto L4, arm back down.
   armMotor.spin(forward, 100, percent);
   // wait(0.2, seconds);
   drive::forTime(-30, 30, 0.4, false);
@@ -447,11 +466,16 @@ void autoqualification() {
   {
     wait(8,msec);
   }*/
+
+  // CHECKPOINT 6: collect yellow 2 and find the post again. Pivot back past
+  // the post (sensor sees it, then loses it), drive 10 in at heading 28 over
+  // the yellow, back up, then turn left until the sensor sees the post
+  // (closer than 360 mm this time, because the robot is further away).
   drive::move(0, -60);
-  while (frontDistance.objectDistance(mm) > 260) {
+  while (frontDistance.objectDistance(mm) > tuning::l4PostSeenDis) {
     wait(2, msec);
   }
-  while (frontDistance.objectDistance(mm) < 260) {
+  while (frontDistance.objectDistance(mm) < tuning::l4PostSeenDis) {
     wait(2, msec);
   }
   rightDrive.setPosition(0, degrees);
@@ -491,6 +515,9 @@ void autoqualification() {
   //}
   drive::move(0, 0);
   wait(0.3, seconds);
+
+  // CHECKPOINT 7: place yellow 2. Drive in for 0.3 s steering to heading -30,
+  // tip the yellow onto L4, arm to 270 (clear of the catapult).
   armMotor.spin(forward,100,percent);
   drive::forTime(-30,35,0.3,false);
   arm::raiseToL4();
@@ -499,6 +526,9 @@ void autoqualification() {
   L4=3;
 
   //drive::turnTo(-50);
+
+  // CHECKPOINT 8: swing round to heading -95, facing along the wall, ready
+  // for the shots.
   rightDrive.setVelocity(0,rpm);
   rightDrive.stop(hold);
   //rightDrive.spinFor(-10,degrees,false);

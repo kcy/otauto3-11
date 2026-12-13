@@ -256,6 +256,7 @@ The most common ones:
 | `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The momentum shot's move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
 | `runShootDis` | 470 mm | Automation Mode run-and-shoot distance | |
+| `l4PostSeenDis` | 260 mm | Automation qualification routine: the front sensor "sees" the L4 post when it reads less than this | Point the robot at the post from where the routine looks for it, read `Frontdis`, and use a little more |
 
 The paths of the original Automation routines keep their numbers in [src/legacy/legacy_automation.cpp](src/legacy/legacy_automation.cpp), next to the code that uses them.
 
