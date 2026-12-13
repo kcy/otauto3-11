@@ -78,3 +78,40 @@ void recordShotFired(const char *kind, int firedAt, int readingBefore);
 // Trips call this after the shot: it waits for the catapult to finish
 // cocking, notes how long that took, and prints the readout line.
 void finishShot();
+
+// ---------------------------------------------------------------------------
+// Replay (src/routines/replay.cpp): drive a recorded path again
+// ---------------------------------------------------------------------------
+
+// Replay `recording` from where the robot stands. The robot follows the
+// recorded wheel positions (how far) and the recorded heading (which way).
+//   rate          1.0 = the speed it was recorded at, 1.5 = 50% faster
+//   Result::Done       it reached the end of the recording
+//   Result::Cancelled  the driver cancelled it
+//   Result::TimedOut   the robot fell too far behind (something is in the way)
+//   Result::NotReady   the recording is empty
+Result replay(const Recording &recording, double rate = 1.0);
+
+// The same, but the recording's heading is measured from `startHeading`
+// (degrees, as BrainInertial.rotation() gives it) and not from where the
+// robot points now. Use it to play segments one after another: giving each
+// the heading it SHOULD start at stops small turning errors from adding up.
+Result replayFromHeading(const Recording &recording, double rate,
+                         double startHeading);
+
+// How much the robot turned over the whole recording (degrees).
+double recordedTurn(const Recording &recording);
+
+// How well the last replay followed its recording. Shown on the Teach page
+// of the brain screen and printed to the VEX terminal.
+struct ReplayReport {
+  int number = 0;            // replay count since the program started (0 = none yet)
+  Result result = Result::Done;
+  double seconds = 0;        // how long the replay took
+  double maxDistanceError = 0; // biggest distance error on the way (degrees of wheel turn)
+  double endDistanceError = 0; // distance error at the end
+  double maxHeadingError = 0;  // biggest heading error on the way (degrees)
+  double endHeadingError = 0;  // heading error at the end
+};
+const ReplayReport &lastReplay();
+

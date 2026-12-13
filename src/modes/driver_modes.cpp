@@ -1,5 +1,5 @@
 // ============================================================================
-// driver_modes.cpp: Starter Mode and Semi-Auto Mode controls
+// driver_modes.cpp: Starter, Semi-Auto and Teach Mode controls
 // ----------------------------------------------------------------------------
 // The button maps below read like the controls tables in README.md. To change
 // what a button does, change its line here.
@@ -9,6 +9,7 @@
 //   armTask        arm buttons, so the arm can move while the catapult works
 //   screenTask     the brain screen (arrow buttons switch pages)
 //   runDriverMode  all other buttons; a routine runs here until it finishes
+// Teach Mode adds a fifth, teach::recorderTask, which takes the snapshots.
 // ============================================================================
 #include "vex.h"
 
@@ -53,7 +54,26 @@ void semiAutoButtons() {
   onHold(Controller.ButtonEDown, 500, stopEverything);
 }
 
-// Arm buttons (same in both modes). They have their own loop: see armTask.
+// Teach Mode: the Semi-Auto buttons, except that E Up and F Down record and
+// replay (so there is no fire or cock button here; R3 still cocks).
+void teachButtons() {
+  onPress(Controller.ButtonLUp, intake::start);                     // conveyor on
+  whileHeld(Controller.ButtonLDown, intake::reverse, intake::stop); // conveyor reverse
+  onPress(Controller.ButtonR3, catapult::cock); // click the right joystick
+  onPress(Controller.ButtonFUp, barTrip); // same routine as Semi-Auto
+  onHold(Controller.ButtonEDown, 500, stopEverything);
+
+  // E Up: tap = start / stop recording; hold 1 s = delete the last segment
+  tapOrHold(Controller.ButtonEUp, 1000, teach::startOrStopRecording,
+            teach::deleteLastSegment);
+  // F Down: tap = replay the last segment; hold 1 s = replay all of them
+  tapOrHold(Controller.ButtonFDown, 1000, teach::replayLastSegment,
+            teach::replayAllSegments);
+  // Touch LED: print the segments to the VEX terminal
+  teach::printWhenTouched();
+}
+
+// Arm buttons (same in every mode here). They have their own loop: see armTask.
 void armButtons() {
   onPress(Controller.ButtonRUp, arm::raiseToL4AndHold);
   // R Down: tap = all the way down; hold 0.5 s = firing height
@@ -89,7 +109,7 @@ int armTask() {
 
 int screenTask() {
   while (1) {
-    screen::update(); // arrows switch between status and last-shot pages
+    screen::update(); // the brain's arrows switch pages
     wait(30, msec);
   }
   return 0;
@@ -101,10 +121,16 @@ void runDriverMode() {
   vex::task drivingLoop(driveTask);
   vex::task armLoop(armTask);
   vex::task screenLoop(screenTask);
+  if (currentMode == Mode::Teach) {
+    vex::task recorderLoop(teach::recorderTask);
+    touchLED.setColor(green);
+  }
   while (1) {
     arm::updateBrakeMode();
     if (currentMode == Mode::SemiAuto) {
       semiAutoButtons();
+    } else if (currentMode == Mode::Teach) {
+      teachButtons();
     } else {
       starterButtons();
     }

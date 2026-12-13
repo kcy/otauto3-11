@@ -33,10 +33,12 @@
 #include "screen.h"
 
 #include "automation.h"
+#include "recording.h"
 
 #include "routines.h"
 
 #include "controls.h"
 #include "modes.h"
+#include "teach.h"
 
 #endif

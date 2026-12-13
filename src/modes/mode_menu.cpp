@@ -10,8 +10,9 @@
 Mode currentMode = Mode::Starter;
 
 Mode chooseModeOnScreen() {
-  const char *names[3] = {"Starter", "Semi-Auto", "Automation"};
-  const Mode modes[3] = {Mode::Starter, Mode::SemiAuto, Mode::Automation};
+  const char *names[4] = {"Starter", "Semi-Auto", "Automation", "Teach"};
+  const Mode modes[4] = {Mode::Starter, Mode::SemiAuto, Mode::Automation,
+                         Mode::Teach};
   int choice = 1; // index into names/modes: starts on 1 = Semi-Auto
 
   // The program is started by pressing Check, so it may still be held when
@@ -32,7 +33,7 @@ Mode chooseModeOnScreen() {
       }
       if (up && choice > 0) {
         choice--;
-      } else if (!up && choice < 2) {
+      } else if (!up && choice < 3) {
         choice++;
       }
       deadline = timer::system() + 3000; // any press restarts the countdown
@@ -48,17 +49,17 @@ Mode chooseModeOnScreen() {
     Brain.Screen.clearScreen();
     Brain.Screen.setFont(mono15);
     Brain.Screen.setPenColor(orange);
-    Brain.Screen.printAt(10, 16, "Pick a mode:");
-    for (int i = 0; i < 3; i++) {
+    Brain.Screen.printAt(10, 14, "Pick a mode:");
+    for (int i = 0; i < 4; i++) {
       Brain.Screen.setPenColor(i == choice ? green : white);
-      int y = 36 + 17 * i;
+      int y = 31 + 15 * i; // four rows: 31, 46, 61, 76
       if (i == choice) {
         Brain.Screen.printAt(10, y, ">");
       }
       Brain.Screen.printAt(26, y, names[i]);
     }
     Brain.Screen.setPenColor(white);
-    Brain.Screen.printAt(10, 90, "Arrows, Check=OK");
+    Brain.Screen.printAt(10, 92, "Arrows, Check=OK");
     Brain.Screen.printAt(10, 106, "Starting in %d", secondsLeft);
     wait(50, msec);
   }

@@ -12,6 +12,10 @@
 //
 // In Starter and Semi-Auto, the brain's Right arrow switches to the
 // "Last shot" page (the shot readout) and the Left arrow switches back.
+//
+// Teach Mode shows the Teach page instead (what the recorder is doing and
+// how well the last replay followed its recording); the Right arrow switches
+// to the status table and the Left arrow switches back.
 // ============================================================================
 #include "vex.h"
 
@@ -53,6 +57,11 @@ void drawStatus() {
     Brain.Screen.setPenColor(green);
     Brain.Screen.printAt(96, 100, "Semi");
     Brain.Screen.setPenColor(white);
+  } else if (currentMode == Mode::Teach) {
+    Brain.Screen.printAt(28, 100, "Mode");
+    Brain.Screen.setPenColor(green);
+    Brain.Screen.printAt(96, 100, "Teach");
+    Brain.Screen.setPenColor(white);
   } else {
     Brain.Screen.printAt(28, 100, "Mode");
     Brain.Screen.setPenColor(green);
@@ -86,17 +95,76 @@ void drawLastShot() {
   Brain.Screen.printAt(4, 101, "Head %.1f", shot.heading);
 }
 
+void drawTeach() {
+  Brain.Screen.setCursor(1, 1);
+  Brain.Screen.clearScreen();
+  Brain.Screen.setFont(mono15);
+
+  // Line 1: what the recorder is doing
+  Brain.Screen.setPenColor(orange);
+  Brain.Screen.printAt(4, 15, "TEACH");
+  switch (teach::state()) {
+  case teach::State::Armed:
+    Brain.Screen.printAt(60, 15, "Drive to rec");
+    break;
+  case teach::State::Recording:
+    Brain.Screen.setPenColor(red);
+    Brain.Screen.printAt(60, 15, "REC %.1fs", teach::secondsRecording());
+    break;
+  case teach::State::Replaying:
+    Brain.Screen.printAt(60, 15, "Replaying");
+    break;
+  case teach::State::Printing:
+    Brain.Screen.printAt(60, 15, "Printing");
+    break;
+  default:
+    Brain.Screen.setPenColor(green);
+    Brain.Screen.printAt(60, 15, "Ready");
+    break;
+  }
+
+  // Lines 2-3: what is in memory
+  Brain.Screen.setPenColor(white);
+  Brain.Screen.printAt(4, 33, "Segments %d of %d", teach::segmentCount(),
+                       tuning::teachMaxSegments);
+  Brain.Screen.printAt(4, 50, "Used %.0fs last %.1fs", teach::secondsUsed(),
+                       teach::lastSegmentSeconds());
+
+  // Lines 4-6: how well the last replay followed its recording
+  const ReplayReport &r = lastReplay();
+  if (r.number == 0) {
+    Brain.Screen.printAt(4, 67, "No replay yet");
+  } else {
+    const char *result = r.result == Result::Done        ? "done"
+                         : r.result == Result::Cancelled ? "cancelled"
+                         : r.result == Result::TimedOut  ? "BLOCKED"
+                                                         : "not ready";
+    Brain.Screen.printAt(4, 67, "Replay %d %s", r.number, result);
+    Brain.Screen.printAt(4, 84, "Dist max%.0f end%.0f", r.maxDistanceError,
+                         r.endDistanceError);
+    Brain.Screen.printAt(4, 101, "Head max%.0f end%.1f", r.maxHeadingError,
+                         r.endHeadingError);
+  }
+}
+
 namespace {
-bool showingLastShot = false;
+bool showingSecondPage = false;
 } // namespace
 
 void update() {
   if (Brain.buttonRight.pressing()) {
-    showingLastShot = true;
+    showingSecondPage = true;
   } else if (Brain.buttonLeft.pressing()) {
-    showingLastShot = false;
+    showingSecondPage = false;
   }
-  if (showingLastShot) {
+  if (currentMode == Mode::Teach) {
+    // Teach Mode: Teach page first, status table second
+    if (showingSecondPage) {
+      drawStatus();
+    } else {
+      drawTeach();
+    }
+  } else if (showingSecondPage) {
     drawLastShot();
   } else {
     drawStatus();

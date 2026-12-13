@@ -16,8 +16,14 @@ void drawStatus();
 // (see ShotRecord in routines.h).
 void drawLastShot();
 
-// Check the brain's arrow buttons (Left = status page, Right = last shot
-// page) and draw the page that is showing. Call it every 30 ms or so.
+// Draw the Teach Mode page: what the recorder is doing, what is in memory,
+// and how well the last replay followed its recording.
+void drawTeach();
+
+// Check the brain's arrow buttons and draw the page that is showing. Call
+// it every 30 ms or so.
+//   Starter, Semi-Auto:  Left = status page, Right = last shot page
+//   Teach:               Left = Teach page,  Right = status page
 void update();
 
 } // namespace screen

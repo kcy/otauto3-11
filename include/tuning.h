@@ -192,6 +192,48 @@ const double turnKf = 0; // feedforward: a push to overcome friction; 0 = off
 const double motorDegreesPerInch = 22.5;
 
 // ---------------------------------------------------------------------------
+// Teach Mode: recording the driver's driving and replaying it
+// ---------------------------------------------------------------------------
+// NOT YET TESTED ON THE ROBOT: these are starting values.
+
+// Recording: one snapshot every teachSnapshotMs. All the segments together
+// can hold teachMaxSnapshots (1500 x 20 ms = 30 seconds), in at most
+// teachMaxSegments pieces.
+const int teachSnapshotMs = 20;
+const int teachMaxSnapshots = 1500;
+const int teachMaxSegments = 6;
+
+// A recording starts when a wheel has turned this far (degrees), and the
+// part at the end where nothing moved more than this is cut off. That keeps
+// the waiting before and after the drive out of the recording.
+const int teachMoveThreshold = 3;
+
+// Replay follows the recording with two corrections:
+//   distance: for every degree of wheel turn the robot is behind (or ahead),
+//             add (or take off) replayDistanceKp rpm of forward speed
+//   heading:  for every degree the robot points the wrong way, add
+//             replayHeadingKp rpm of turning
+// Bigger = follows the recording more tightly, but too big makes the robot
+// shake. If it drifts off the path, make them bigger; if it wobbles, smaller.
+const double replayDistanceKp = 1.0;
+const double replayHeadingKp = 2.0;
+
+// Replay gives up if the robot is this far behind the recording (degrees of
+// wheel turn; 180 is about 8 inches). It means something is in the way.
+const double replayMaxBehind = 180;
+
+// At the end of a replay, keep correcting for this long (ms) so the robot
+// settles on the last recorded position.
+const int replaySettleMs = 200;
+
+// How fast Teach Mode's F Down replays (1.0 = as recorded).
+const double teachReplayRate = 1.0;
+
+// Printing a recording: pause this long (ms) after each line so the computer
+// keeps up. If lines go missing from the printout, make it bigger.
+const int teachPrintLineDelayMs = 20;
+
+// ---------------------------------------------------------------------------
 // Automation Mode (the original competition code)
 // ---------------------------------------------------------------------------
 

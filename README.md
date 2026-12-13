@@ -38,7 +38,9 @@ Two sets of tools keep this simple:
 | [src/routines/](src/routines/) | Automation pieces (listed in [include/routines.h](include/routines.h)): `bar_shot.cpp`, `momentum_shot.cpp`, `load_zone.cpp`, and the shot readout in `shot_readout.cpp` |
 | [src/modes/mode_menu.cpp](src/modes/mode_menu.cpp) | The startup menu where you pick a mode |
 | [src/automation.cpp](src/automation.cpp) | Routine tools: `Result`, `waitUntil`, `DriveTakeover`, `cancelRequested` |
-| [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp) | Starter and Semi-Auto button maps |
+| [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp) | Starter, Semi-Auto and Teach button maps |
+| [src/modes/teach.cpp](src/modes/teach.cpp) | Teach Mode's recorder: records the driver's driving in segments and prints them |
+| [src/routines/replay.cpp](src/routines/replay.cpp) / [include/recording.h](include/recording.h) | `replay()`: drives a recorded path again |
 | [src/modes/controls.cpp](src/modes/controls.cpp) | Button helpers: `onPress`, `whileHeld`, `onHold`, `tapOrHold` |
 | [src/legacy/legacy_automation.cpp](src/legacy/legacy_automation.cpp) | The original Automation Mode, kept working until Full Auto is rebuilt from routines |
 | [include/vex.h](include/vex.h) | Include this at the top of every `.cpp` file: it includes everything else |
@@ -144,11 +146,11 @@ Drivetrain: 2.5 in wheels, 1:2 motor-to-wheel gearing. Distances in the drive fu
 When the program starts, the brain:
 
 1. Sets the heading to 0. Inertial calibration is off, so keep the robot still and square at startup.
-2. Shows a **mode menu**: pick **Starter**, **Semi-Auto** or **Automation** with the brain's arrow buttons (Left moves up, Right moves down) and confirm with Check. With no input for 3 seconds it starts in the highlighted mode (**Semi-Auto** unless you moved it).
+2. Shows a **mode menu**: pick **Starter**, **Semi-Auto**, **Automation** or **Teach** with the brain's arrow buttons (Left moves up, Right moves down) and confirm with Check. With no input for 3 seconds it starts in the highlighted mode (**Semi-Auto** unless you moved it).
 3. Homes the mechanisms. The arm and catapult run until they stall (or for at most 2 seconds each, so a disconnected motor can't freeze startup), then the arm position is set to 0°.
 4. Runs the chosen mode.
 
-The brain screen shows the team number, the heading, both distance sensor readings (`Frontdis`, `Backdis`) and the mode. In Semi-Auto the last row shows `Mode | Semi`; in Automation Mode it shows the run-and-shoot distance.
+The brain screen shows the team number, the heading, both distance sensor readings (`Frontdis`, `Backdis`) and the mode. In Semi-Auto the last row shows `Mode | Semi`; in Automation Mode it shows the run-and-shoot distance. Teach Mode has its own page (see [Teach Mode](#teach-mode-record-a-drive-and-replay-it)).
 
 ## Controls
 
@@ -209,6 +211,75 @@ Every bar shot and momentum shot records what the robot measured at the moment i
 
 **How to use it:** with a full battery, take 15–20 shots. After each one, write down the readout and where the bag landed (stayed on L3 / slid off the back / fell to L2 / short / long). Then look for the number that changes when the shot misses, and fix that first.
 
+### Teach Mode (record a drive and replay it)
+
+Teach Mode lets the robot copy the driver. You drive a path once; the robot remembers it and can drive it again. It is for practice and for building automation, **not for matches**. Nothing in it has been tested on the robot yet.
+
+It drives exactly like Semi-Auto, except for two buttons:
+
+| Input | Teach Mode | (Semi-Auto) |
+|---|---|---|
+| E Up tap | Start / stop recording | Fire |
+| E Up hold 1 s | Delete the last segment (undo a bad take) | |
+| F Down tap | Replay the last segment | Cock the catapult |
+| F Down hold 1 s | Replay all segments in order | |
+| Touch LED tap | Print the segments to the VEX terminal | |
+| F Up | Bar trip, same as Semi-Auto | Bar trip |
+| L Up / L Down, R Up / R Down, E Down hold, R3 | Same as Semi-Auto | |
+
+There is no fire button in Teach Mode. R3 (click the right joystick) still cocks the catapult.
+
+**Recording a segment**
+
+1. Put the robot where the path starts and tap **E Up**. The Touch LED turns orange and the screen says `Drive to rec`.
+2. Drive. Recording starts by itself when the wheels first move (`REC 3.2s`).
+3. Stop, then tap **E Up** again. The LED turns green. The still part at the end is cut off, and what is left is a **segment**.
+
+A recording saves, 50 times a second, where each wheel is and which way the robot points. It records **the wheels only**: not the arm, the conveyor or the catapult.
+
+Memory holds up to 6 segments and 30 seconds in total. They are lost when the program stops.
+
+**Segments join up.** When a segment ends, the robot is standing where the next one should start. Tap E Up again from there and drive the next piece. As long as the robot isn't moved in between, the segments make one path, and **F Down hold** replays them all from the first start.
+
+**Replaying**
+
+Put the robot back where the segment started, stand clear, and tap **F Down**. The LED turns blue while it drives. Push the left joystick hard forward or back to cancel. If the robot falls more than about 8 in behind the recording (something is in the way), it stops by itself and the screen says `BLOCKED`.
+
+Replay does not copy the joystick. At every step it compares where the robot **is** with where the recording says it **should be**, and corrects: wheel positions say how far along it is, and the inertial sensor says which way it points (see [src/routines/replay.cpp](src/routines/replay.cpp)).
+
+**The Teach page** on the brain screen (Right arrow shows the status table, Left arrow comes back):
+
+| Line | Meaning |
+|---|---|
+| `TEACH Ready` / `Drive to rec` / `REC 3.2s` / `Replaying` / `Printing` | What the recorder is doing |
+| `Segments 2 of 6` | How many segments are in memory |
+| `Used 12s last 3.2s` | Total recorded, and the length of the last segment |
+| `Replay 3 done` | Replay number and how it ended (`done`, `cancelled`, `BLOCKED`) |
+| `Dist max12 end3` | Biggest distance error on the way and at the end, in degrees of wheel turn (22.5 = 1 in) |
+| `Head max2 end0.4` | Biggest heading error on the way and at the end, in degrees |
+
+Each replay also prints one line to the VEX terminal.
+
+**How repeatable is it? (the first test to run)**
+
+1. Mark a start box with tape, with the robot square against a wall.
+2. Record an L-shaped drive of about 5 seconds: forward about 2 ft, turn 90°, forward about 1 ft. Mark where two wheels end up.
+3. Put the robot back in the start box and replay. Do it five times. Measure how far off it ends each time and note the `Dist` and `Head` lines.
+
+| Result | Meaning |
+|---|---|
+| Within about 1 in and 3° every time | Repeats well: worth building on |
+| Off by the same amount every time | Still useful: a sensor check at the end of a segment can fix it |
+| Different every time | Wheels slipping, or the corrections need tuning: drive the path slower, or adjust `replayDistanceKp` / `replayHeadingKp` |
+| Veers further off the path the longer it runs | A correction is pushing the wrong way: tell Claude, it is a one-line fix |
+
+**Keeping a recording**
+
+1. Without stopping the program, connect the computer (see [Building and downloading](#building-and-downloading)) and open the VEX terminal in VS Code.
+2. Tap the **Touch LED**. The LED turns purple and the segments print as code between `// ---- copy from here ----` and `// ---- to here ----`.
+3. Check the last line: it says how many segments and snapshots there should be.
+4. Copy the block and keep it (paste it into a chat with Claude, or a text file). Putting saved recordings into the program and playing them from a Semi-Auto button is the next step and isn't built yet.
+
 ### Automation Mode (the original competition code)
 
 **Driving**
@@ -255,6 +326,9 @@ The most common ones:
 | `momentumL3` | 470 mm, −86/−100 | Momentum shot preset: fire distance and reverse speeds (not on a button now) | |
 | `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The momentum shot's move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
+| `replayDistanceKp`, `replayHeadingKp` | 1.0, 2.0 | Teach Mode replay: how hard it corrects distance and heading errors | Bigger if the robot drifts off the recorded path; smaller if it wobbles |
+| `replayMaxBehind` | 180° of wheel turn | Replay stops if the robot is this far behind the recording | |
+| `teachPrintLineDelayMs` | 20 ms | Pause after each printed line of a recording | Bigger if lines go missing from the printout |
 | `runShootDis` | 470 mm | Automation Mode run-and-shoot distance | |
 | `l4PostSeenDis` | 260 mm | Automation qualification routine: the front sensor "sees" the L4 post when it reads less than this | Point the robot at the post from where the routine looks for it, read `Frontdis`, and use a little more |
 
