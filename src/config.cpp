@@ -19,7 +19,7 @@ motor catapultLeft = motor(PORT8, false);
 motor catapultRight = motor(PORT12, true);
 motor_group catapultMotors = motor_group(catapultLeft, catapultRight);
 
-motor armMotor = motor(PORT1, false);
+motor armMotor = motor(PORT3, false);
 motor intakeMotor = motor(PORT6, false);
 
 distance frontDistance = distance(PORT5); // faces the Load Zone

@@ -125,8 +125,8 @@ Defined in [src/config.cpp](src/config.cpp):
 
 | Device | Name in code | Port | Reversed |
 |---|---|---|---|
-| Arm | `armMotor` | 1 | no |
 | Touch LED | `touchLED` | 2 | — |
+| Arm | `armMotor` | 3 | no |
 | Back distance sensor (faces the bar) | `backDistance` | 4 | — |
 | Front distance sensor (faces the Load Zone) | `frontDistance` | 5 | — |
 | Intake / conveyor | `intakeMotor` | 6 | no |
@@ -137,7 +137,7 @@ Defined in [src/config.cpp](src/config.cpp):
 | Catapult group | `catapultMotors` | `catapultLeft` + `catapultRight` | — |
 | Inertial sensor | `BrainInertial` | built into the brain | — |
 
-Ports 3, 9 and 11 are free.
+Ports 1, 9 and 11 are free.
 
 Drivetrain: 2.5 in wheels, 1:2 motor-to-wheel gearing. Distances in the drive functions are in inches (`tuning::motorDegreesPerInch = 22.5`, tuned by hand).
 
