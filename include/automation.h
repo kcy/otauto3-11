@@ -56,6 +56,10 @@ Result waitFor(int ms);
 //
 // When the routine ends, however it ends (finished, cancelled, timed out),
 // the wheels stop and the joysticks get control back. You can't forget.
+//
+// Chaining routines: a "trip" that runs several driving routines in a row
+// makes its own DriveTakeover first. Then the wheels stay with the trip
+// between the steps, and go back to the joysticks only when the trip ends.
 class DriveTakeover {
 public:
   DriveTakeover();

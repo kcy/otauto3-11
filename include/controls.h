@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 // Call these from a loop, once per button, to build a "button map":
 //
-//   onPress(Controller.ButtonFUp, shuttleTrip);
+//   onPress(Controller.ButtonFUp, barTrip);
 //   whileHeld(Controller.ButtonLDown, intake::reverse, intake::stop);
 //   onHold(Controller.ButtonEDown, 500, stopEverything);
 //
@@ -22,6 +22,9 @@
 void onPress(const controller::button &button, void (*action)());
 
 // Same, for a routine (the routine's Result is ignored).
+// onPress only accepts routines with no inputs. A routine that takes
+// settings, like momentumShot(shot), needs a small routine with no inputs
+// that calls it with the settings filled in: see momentumTrip().
 void onPress(const controller::button &button, Result (*routine)());
 
 // Button held: run `action` over and over while it is held, then run

@@ -34,9 +34,22 @@ Result waitFor(int ms) {
   return Result::Done;
 }
 
-DriveTakeover::DriveTakeover() { drive::autoDriving = true; }
+namespace {
+// How many DriveTakeovers exist right now. A trip holds one while the
+// routines it runs each hold their own, so this can be more than 1.
+int takeovers = 0;
+} // namespace
+
+DriveTakeover::DriveTakeover() {
+  takeovers++;
+  drive::autoDriving = true;
+}
 
 DriveTakeover::~DriveTakeover() {
-  drive::move(0, 0);
-  drive::autoDriving = false;
+  takeovers--;
+  if (takeovers == 0) {
+    // The last one is gone: stop and give the wheels back to the joysticks
+    drive::move(0, 0);
+    drive::autoDriving = false;
+  }
 }

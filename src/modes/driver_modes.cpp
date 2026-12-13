@@ -45,7 +45,10 @@ void starterButtons() {
 
 void semiAutoButtons() {
   sharedButtons();
-  onPress(Controller.ButtonFUp, shuttleTrip); // routine: one shuttle trip
+  onPress(Controller.ButtonFUp, barTrip); // routine: bar shot, then back to the Load Zone
+  // The old momentum shot, to compare with the bar shot. To try it, remove
+  // the // at the start of the next line (L3 = click the left joystick):
+  // onPress(Controller.ButtonL3, momentumTrip);
   onPress(Controller.ButtonEUp, catapult::fireIfArmClear);
   onHold(Controller.ButtonEDown, 500, stopEverything);
 }
@@ -74,7 +77,11 @@ int driveTask() {
 
 int armTask() {
   while (1) {
-    armButtons();
+    // The arm buttons pause while a routine is driving, so the arm can't be
+    // lowered into the catapult's path in the middle of a shot.
+    if (!drive::autoDriving) {
+      armButtons();
+    }
     wait(10, msec);
   }
   return 0;

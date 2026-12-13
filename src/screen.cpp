@@ -7,7 +7,7 @@
 //   | Angle      |  -83.0    |
 //   | Frontdis   |   150     |
 //   | Backdis    |    65     |
-//   | Mode       |  Starter  |   (Semi-Auto: Semi | next fire distance,
+//   | Mode       |  Starter  |   (Semi-Auto: Mode | Semi,
 //                                  Automation: Shootdis | 470)
 //
 // In Starter and Semi-Auto, the brain's Right arrow switches to the
@@ -49,10 +49,9 @@ void drawStatus() {
     Brain.Screen.printAt(16, 100, "Shootdis");
     Brain.Screen.printAt(103, 100, "%4d", tuning::runShootDis);
   } else if (currentMode == Mode::SemiAuto) {
-    // Mode name on the left, where the next shuttle trip fires on the right
+    Brain.Screen.printAt(28, 100, "Mode");
     Brain.Screen.setPenColor(green);
-    Brain.Screen.printAt(28, 100, "Semi");
-    Brain.Screen.printAt(103, 100, "%4d", shuttleNextFireDistance());
+    Brain.Screen.printAt(96, 100, "Semi");
     Brain.Screen.setPenColor(white);
   } else {
     Brain.Screen.printAt(28, 100, "Mode");
@@ -76,7 +75,7 @@ void drawLastShot() {
     Brain.Screen.printAt(4, 104, "< status");
     return;
   }
-  Brain.Screen.printAt(4, 15, "Last shot #%d", shot.number);
+  Brain.Screen.printAt(4, 15, "#%d %s", shot.number, shot.kind);
 
   Brain.Screen.setPenColor(white);
   Brain.Screen.printAt(4, 33, "Fired %d p%d", shot.firedAt, shot.readingBefore);

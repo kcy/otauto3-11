@@ -75,49 +75,95 @@ const double cockedStallRpm = 3;
 const int cockTimeoutMs = 2300;
 
 // ---------------------------------------------------------------------------
-// Semi-Auto shuttle trip (F Up): Load Zone -> bar -> fire -> Load Zone
+// Semi-Auto trips: Load Zone -> shot -> Load Zone
 // ---------------------------------------------------------------------------
+// A trip is a shot routine followed by returnToLoadZone(). There are two
+// shots: the bar shot (F Up) and the momentum shot (not on a button now).
 
-// Where each trip fires, as the back sensor reading (mm) while reversing
-// toward the bar. Each F Up press uses the next number in the list; after
-// the last one it starts over at the first. A trip that doesn't fire
-// (cancelled or timed out) tries the same number again next time.
-//
-// These are "momentum" shots: the robot is still moving when it fires (see
-// "Shot move" below). Bigger = fires earlier, further from the bar.
-// To find a value: put the robot where it should fire, read Backdis on the
-// brain screen. Change it in steps of about 25 mm and test.
-//
-// You can change, add or remove numbers: the list is counted for you.
-const int fireDistances[] = {470};
-const int fireDistanceCount = sizeof(fireDistances) / sizeof(fireDistances[0]);
-
-// Drive speeds (left, right). The sides differ on purpose: the difference
-// keeps the robot pressed against the wall while it drives.
-// (These match the original long-range shot.)
-const int shuttleReverseLeft = -86;
-const int shuttleReverseRight = -100;
-const int shuttleForwardLeft = 84;
-const int shuttleForwardRight = 100;
-
-// Where the trip stops in the Load Zone, as the front sensor reading (mm).
+// Where returnToLoadZone() stops, as the front sensor reading (mm).
 // To find a value: park the robot where it should stop, read Frontdis on the
 // brain screen and use that number.
 const int loadZoneDis = 182;
+
+// Drive speeds (left, right) on the way back to the Load Zone. The sides
+// differ on purpose: the difference keeps the robot pressed against the wall
+// while it drives.
+const int shuttleForwardLeft = 84;
+const int shuttleForwardRight = 100;
 
 // The longest each leg (to the bar, back to the Load Zone) may take before
 // it gives up (ms).
 const int shuttleLegTimeoutMs = 3000;
 
-// Shot move: what the wheels do at the moment of firing. Copied from the
-// original author's long-range shot (Automation Mode F Up), which was tuned
-// for firing at about 470 mm:
+// ---------------------------------------------------------------------------
+// Bar shot (Semi-Auto F Up): reverse to the bar, stop against it, fire
+// ---------------------------------------------------------------------------
+// The robot is parked and square against the bar when it fires, so every
+// shot starts from the same place at the same speed (zero). That is why
+// barShot() takes no settings: there is nothing to choose per shot.
+// NOT YET TESTED ON THE ROBOT: these are starting values.
+
+// 1. Fast: reverse at these speeds (left, right) until the back sensor reads
+//    barSlowDownDis or less. The left/right difference holds the wall.
+const int barReverseLeft = -86;
+const int barReverseRight = -100;
+
+// 2. Slow: where the robot slows down (mm from the bar, back sensor), and
+//    the gentle speeds it uses for the last stretch so it doesn't slam into
+//    the bar. Bigger barSlowDownDis = slows down earlier (safer, slower).
+const int barSlowDownDis = 200;
+const int barSlowLeft = -35;
+const int barSlowRight = -40;
+
+// The robot is "at the bar" when the back sensor reads barContactDis or
+// less (65 mm is what the original code used), OR when both wheels have
+// stopped turning (slower than barStalledRpm) because the bar is in the way.
+// To find barContactDis: push the robot against the bar and read Backdis.
+const int barContactDis = 65;
+const int barStalledRpm = 5;
+
+// 3. Press: a light push against the bar (left, right) for barSettleMs, so
+//    the robot is still and square before it fires. Bigger barSettleMs =
+//    steadier shot but a slower trip.
+const int barPressLeft = -20;
+const int barPressRight = -20;
+const int barSettleMs = 200;
+
+// 4. Fire: how long the catapult release runs (ms). 200 is what the
+//    original code used for its shot at the bar.
+const int barReleaseMs = 200;
+
+// ---------------------------------------------------------------------------
+// Momentum shot: reverse toward the bar and fire while still moving
+// ---------------------------------------------------------------------------
+// Not on a button at the moment (the bar shot replaced it on F Up), but kept
+// so the two can be compared. See semiAutoButtons() in driver_modes.cpp.
+
+// The settings for one momentum shot. momentumShot() takes one of these, so
+// different targets can have different settings.
+struct MomentumShot {
+  int fireDistance; // back sensor reading (mm) where it fires. Bigger =
+                    // fires earlier, further from the bar
+  int reverseLeft;  // speeds while reversing toward the bar (percent).
+  int reverseRight; // The left/right difference holds the wall
+};
+
+// The momentum shot aimed at L3 (the original long-range shot's numbers).
+// To add another target, add a line like this one with its own name.
+const MomentumShot momentumL3 = {470, -86, -100};
+
+// The old list of fire distances, one per F Up press (replaced by named
+// settings like momentumL3 above; kept here for now):
+// const int fireDistances[] = {470};
+// const int fireDistanceCount = sizeof(fireDistances) / sizeof(fireDistances[0]);
+
+// Shot move: what the wheels do at the moment a momentum shot fires. Copied
+// from the original author's long-range shot (Automation Mode F Up), which
+// was tuned for firing at about 470 mm:
 //   1. Brake: while the catapult releases (shuttleReleaseMs), the left side
 //      slows to shotBrakeLeft while the right keeps reversing.
 //   2. Pivot: for shotPivotMs, the right side drives forward while the left
 //      nearly stops, turning the robot back toward the wall.
-//   3. Then the robot drives forward (shuttleForwardLeft/Right) back to the
-//      Load Zone (loadZoneDis) and stops.
 const int shotBrakeLeft = -40;
 const int shotBrakeRight = -100;
 const int shuttleReleaseMs = 180; // how long the catapult release runs (ms)

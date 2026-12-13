@@ -8,6 +8,11 @@
 
 namespace catapult {
 
+namespace {
+// When the last releaseAndStartCocking() started pulling back (ms).
+uint32_t lastCockingStarted = 0;
+} // namespace
+
 bool armIsClear() {
   return armMotor.position(degrees) > tuning::armClearOfCatapult;
 }
@@ -40,8 +45,11 @@ uint32_t releaseAndStartCocking(int releaseMs) {
   catapultMotors.spin(forward, -100, percent); // release: fires
   wait(releaseMs, msec);
   catapultMotors.spin(forward, 100, percent); // start pulling back
-  return timer::system();
+  lastCockingStarted = timer::system();
+  return lastCockingStarted;
 }
+
+int finishCocking() { return finishCocking(lastCockingStarted); }
 
 int finishCocking(uint32_t cockingStarted) {
   // Give the motors 300 ms to speed up, so "slow" really means "stalled"

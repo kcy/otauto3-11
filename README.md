@@ -17,7 +17,7 @@ HARDWARE   motors, sensors, ports            src/config.cpp
 ```
 
 - **Actions** do one thing with one mechanism: `drive::move()`, `arm::raiseToL4()`, `catapult::fire()`, `intake::start()`.
-- **Routines** are jobs the robot does by itself, built from actions: `shuttleTrip()`. See [How to add a routine](#how-to-add-a-routine).
+- **Routines** are jobs the robot does by itself, built from actions: `barShot()`, `returnToLoadZone()`. Small routines chain into bigger ones: `barTrip()` is those two in a row. See [How to add a routine](#how-to-add-a-routine).
 - **Modes** connect buttons to actions and routines. Semi-Auto runs routines from buttons; later, Full Auto will run routines one after another.
 
 Two sets of tools keep this simple:
@@ -35,7 +35,7 @@ Two sets of tools keep this simple:
 | [src/subsystems/arm.cpp](src/subsystems/arm.cpp) | Raising and lowering the arm |
 | [src/subsystems/intake.cpp](src/subsystems/intake.cpp) | The intake / conveyor |
 | [src/screen.cpp](src/screen.cpp) | The status screen on the brain |
-| [src/routines/](src/routines/) | Automation pieces, one per file (listed in [include/routines.h](include/routines.h)) |
+| [src/routines/](src/routines/) | Automation pieces (listed in [include/routines.h](include/routines.h)): `bar_shot.cpp`, `momentum_shot.cpp`, `load_zone.cpp`, and the shot readout in `shot_readout.cpp` |
 | [src/modes/mode_menu.cpp](src/modes/mode_menu.cpp) | The startup menu where you pick a mode |
 | [src/automation.cpp](src/automation.cpp) | Routine tools: `Result`, `waitUntil`, `DriveTakeover`, `cancelRequested` |
 | [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp) | Starter and Semi-Auto button maps |
@@ -48,7 +48,7 @@ Every `.cpp` and `.h` file starts with a comment saying what it is for, and ever
 
 ## How to add a routine
 
-A routine is one job the robot does by itself. [src/routines/shuttle.cpp](src/routines/shuttle.cpp) is the example to copy. Five steps:
+A routine is one job the robot does by itself. [src/routines/bar_shot.cpp](src/routines/bar_shot.cpp) is the example to copy. Five steps:
 
 **1. Write it** in a new file, `src/routines/my_routine.cpp`:
 
@@ -89,7 +89,7 @@ The rules every routine follows:
 
 **3. Put its numbers in** [include/tuning.h](include/tuning.h) (the `200` and `3000` above), with units and how to tune them.
 
-**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. Free inputs in Semi-Auto: **L3** (click the left joystick), the right joystick (Axis B / Axis D) and the Touch LED.
+**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. `onPress` only accepts routines with no inputs; a routine that takes settings needs a small no-input routine that calls it (see `momentumTrip()`). Free inputs in Semi-Auto: **L3** (click the left joystick), the right joystick (Axis B / Axis D) and the Touch LED.
 
 **5. Build, test on the robot, commit.** Test cancelling it too.
 
@@ -148,7 +148,7 @@ When the program starts, the brain:
 3. Homes the mechanisms. The arm and catapult run until they stall (or for at most 2 seconds each, so a disconnected motor can't freeze startup), then the arm position is set to 0°.
 4. Runs the chosen mode.
 
-The brain screen shows the team number, the heading, both distance sensor readings (`Frontdis`, `Backdis`) and the mode. In Semi-Auto the last row shows `Semi` and where the next shuttle trip fires; in Automation Mode it shows the run-and-shoot distance.
+The brain screen shows the team number, the heading, both distance sensor readings (`Frontdis`, `Backdis`) and the mode. In Semi-Auto the last row shows `Mode | Semi`; in Automation Mode it shows the run-and-shoot distance.
 
 ## Controls
 
@@ -174,24 +174,31 @@ The same controls as Starter Mode, except:
 
 - **E Up fires the catapult in place** (no driving), then re-cocks it. The arm must be above 200° or the brain beeps.
 - **Only E Down** (hold 0.5 s) stops everything; E Up no longer does.
-- **F Up runs one shuttle trip** ([src/routines/shuttle.cpp](src/routines/shuttle.cpp)) between the Load Zone and the bar:
+- **F Up runs one bar trip** ([src/routines/bar_shot.cpp](src/routines/bar_shot.cpp)): a bar shot, then the drive back to the Load Zone.
 
-   1. Reverses toward the bar until the back distance sensor reads this trip's **fire distance** or less. Gives up after 3 s (and does not fire).
-   2. Fires while still reversing (a "momentum" shot), using the original author's **shot move** from the Automation long-range shot: the left side brakes to −40 while the catapult releases (180 ms), then the robot pivots back toward the wall (−10 / 100 for 330 ms) while the catapult starts re-cocking. Then the conveyor restarts.
-   3. Drives forward until the front distance sensor reads `loadZoneDis` (back in the **Load Zone**), stops, and hands control back to the driver. Gives up after 3 s. The catapult finishes cocking after that.
+   1. **Fast:** reverses toward the bar until the back distance sensor reads `barSlowDownDis` (200 mm).
+   2. **Slow:** creeps the last stretch until it is at the bar: the back sensor reads `barContactDis` (65 mm) or less, or the bar has stopped both wheels.
+   3. **Press:** pushes lightly against the bar for `barSettleMs` (200 ms), so the robot is still and square.
+   4. **Fires**, parked against the bar. The catapult starts re-cocking by itself.
+   5. Drives forward until the front distance sensor reads `loadZoneDis` (back in the **Load Zone**), stops, and hands control back to the driver. The conveyor restarts and the catapult finishes cocking after that.
 
-Each trip fires when the back sensor reads **470 mm** (`fireDistances`). That setting is a list: add more numbers and each press uses the next one, then starts over. If a trip doesn't fire (cancelled or timed out), the next press tries the same distance again. The brain screen shows the next fire distance on its last row (`Semi | 470`).
+   Each step gives up after 3 s, and nothing fires unless the robot reached the bar.
 
-Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds to stay pressed against the wall. The arm must be above 200°, or the brain beeps. Push the left joystick hard forward or back during a trip to cancel it and take back control.
+**Why park at the bar?** A shot fired while the robot is moving lands in a different place when the robot's speed, position or angle is a little different. Against the bar, all three are the same every time. The bar shot's numbers are starting values and have **not been tested on the robot yet**.
+
+Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds to stay pressed against the wall. The arm must be above 200°, or the brain beeps. The arm buttons pause during a trip, so the arm can't be lowered into the catapult's path mid-shot. Push the left joystick hard forward or back during a trip to cancel it and take back control.
+
+**The momentum shot** (the earlier F Up: reverse and fire while still moving, at 470 mm from the bar) is still in the code as `momentumShot()` / `momentumTrip()` in [src/routines/momentum_shot.cpp](src/routines/momentum_shot.cpp), but it is not on a button. To compare it with the bar shot, turn on the commented-out line in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp), which puts it on **L3** (click the left joystick). Its settings are a named preset in `tuning.h` (`momentumL3`); the old `fireDistances` list is commented out there.
 
 ### Shot readout (finding out why shots land differently)
 
-Every shuttle shot records what the robot measured at the moment it fired:
+Every bar shot and momentum shot records what the robot measured at the moment it fired:
 
 | Shown | Meaning | If misses follow this number… |
 |---|---|---|
-| `Fired 462 p488` | Back sensor reading that triggered the shot, and the reading just before it (mm) | the robot fires from different spots: drive slower, or fire based on wheel distance |
-| `L-298 R-341` | Left and right wheel speeds (rpm) | the robot's speed varies: lower the reverse speed below 100% so the motors can hold it steady |
+| `#3 bar` | Shot number and which kind of shot it was (`bar` or `momentum`) | |
+| `Fired 62 p71` | Back sensor reading when it fired, and the reading just before it (mm) | the robot fires from different spots. For a bar shot the first number should be nearly the same every time |
+| `L-2 R0` | Left and right wheel speeds (rpm). About 0 for a bar shot | the robot was still moving when it fired: make `barSettleMs` bigger |
 | `Batt 86% 7.9V` | Battery charge | the battery is the cause: always practice and compete on a full battery |
 | `Cock 740ms` | How long the catapult took to cock again | the catapult or its rubber bands aren't behaving the same each time |
 | `Head -84.5` | Heading (degrees) | the robot's angle against the wall varies (left/right misses) |
@@ -200,7 +207,7 @@ Every shuttle shot records what the robot measured at the moment it fired:
 - **Brain screen:** press the brain's **Right arrow** for the "Last shot" page, **Left arrow** to go back to the status page (Starter and Semi-Auto).
 - **VEX terminal in VS Code:** one comma-separated line per shot (with a header line before the first shot), ready to paste into a spreadsheet. The brain must be connected to the computer; see [Building and downloading](#building-and-downloading).
 
-**How to use it:** with a full battery and a fixed fire distance, take 15–20 shots. After each one, write down the readout and where the bag landed (hit / short / long / left / right). Then look for the number that changes when the shot misses, and fix that first.
+**How to use it:** with a full battery, take 15–20 shots. After each one, write down the readout and where the bag landed (stayed on L3 / slid off the back / fell to L2 / short / long). Then look for the number that changes when the shot misses, and fix that first.
 
 ### Automation Mode (the original competition code)
 
@@ -238,10 +245,15 @@ The most common ones:
 
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
-| `fireDistances` | 470 mm | Where each shuttle trip fires while reversing toward the bar, in order. Bigger = fires earlier, further from the bar. You can add or remove numbers | Put the robot where it should fire and read `Backdis` on the screen. Change it in steps of about 25 mm |
-| `loadZoneDis` | 182 mm | Where the shuttle trip stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
-| `shuttleReverseLeft/Right`, `shuttleForwardLeft/Right` | −86/−100, 84/100 | Shuttle speeds. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
-| `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The shot move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
+| `barSlowDownDis` | 200 mm | Where the bar shot slows down before the bar. Bigger = slows earlier (gentler, but a slower trip) | Make it bigger if the robot hits the bar hard |
+| `barContactDis` | 65 mm | The back sensor reading that means "at the bar" | Push the robot against the bar and read `Backdis` |
+| `barSettleMs` | 200 ms | How long the robot presses on the bar before firing. Bigger = steadier shot, slower trip | Make it bigger if the readout shows the wheels still moving when it fired |
+| `barReleaseMs` | 200 ms | How long the catapult release runs for a bar shot | |
+| `barReverseLeft/Right`, `barSlowLeft/Right`, `barPressLeft/Right` | −86/−100, −35/−40, −20/−20 | Bar shot speeds: fast, slow, and the light press. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
+| `loadZoneDis` | 182 mm | Where `returnToLoadZone()` stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
+| `shuttleForwardLeft/Right` | 84/100 | Speeds on the way back to the Load Zone | Change the difference if the robot drifts off the wall |
+| `momentumL3` | 470 mm, −86/−100 | Momentum shot preset: fire distance and reverse speeds (not on a button now) | |
+| `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The momentum shot's move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
 | `runShootDis` | 470 mm | Automation Mode run-and-shoot distance | |
 

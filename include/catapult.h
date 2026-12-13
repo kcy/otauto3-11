@@ -34,6 +34,10 @@ void cock();
 // Returns the time (timer::system(), ms) when cocking started.
 uint32_t releaseAndStartCocking(int releaseMs);
 
+// The same, using the time the last releaseAndStartCocking() started pulling
+// back. Use this when the shot and the wait are in different routines.
+int finishCocking();
+
 // Wait until the catapult is cocked, then stop its motors. `cockingStarted`
 // is the time returned by releaseAndStartCocking().
 // Returns how long cocking took, in ms (tuning::cockTimeoutMs if it never
