@@ -35,11 +35,12 @@ void cock();
 void cockAtStartup();
 
 // Fire by spinning backward for `releaseMs`, then START pulling back and
-// return straight away (the robot can drive while it cocks). Finish with
-// finishCocking().
+// return straight away (the robot can drive while it cocks). A background
+// check stops the motors the moment it is cocked, even mid-drive.
+// Call finishCocking() before the next shot.
 void releaseAndStartCocking(int releaseMs);
 
-// Wait until the catapult is cocked, then stop its motors.
+// Wait until the catapult is cocked (returns at once if it already is).
 // Returns how long cocking took, in ms.
 int finishCocking();
 

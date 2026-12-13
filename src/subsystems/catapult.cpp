@@ -4,6 +4,11 @@
 // See include/catapult.h. "Cocked" means the motors have stopped moving
 // because the catapult is pushing against its end stop.
 //
+// Cocking is watched by a small background loop (cockWatcher), so the motors
+// stop THE MOMENT the catapult is cocked, even while a routine is busy doing
+// something else, like driving back to the Load Zone. Pushing against the end
+// stop for longer only heats the motors and wears the ratchet.
+//
 // Every cock is measured and printed to the VEX terminal as one line:
 //   cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,currentMilliamps
 // ============================================================================
@@ -12,33 +17,19 @@
 namespace catapult {
 
 namespace {
-// When the current cock started pulling back (ms), and where the motors
-// were then (degrees), so we can measure how far it pulled.
-uint32_t cockingStarted = 0;
-double cockStartPosition = 0;
+// The cock in progress (only meaningful while `cocking` is true).
+bool cocking = false;          // true from startCocking() until it is cocked
+uint32_t cockingStarted = 0;   // when it started pulling back (ms)
+double cockStartPosition = 0;  // motor position then (degrees)
+double lastMovedPosition = 0;  // for the "stopped moving" check
+uint32_t lastMovedTime = 0;
 const char *cockSource = "";
 int releaseDegrees = 0; // set by a release, reported with the next cock
 
 CockReport report;
 
-// Start pulling back, and note where and when we started.
-void startCocking(const char *source) {
-  cockSource = source;
-  cockStartPosition = catapultMotors.position(degrees);
-  catapultMotors.spin(forward, 100, percent);
-  cockingStarted = timer::system();
-}
-
-// Spin backward for `releaseMs` to release (fire), noting how far it turned.
-void release(int releaseMs) {
-  double before = catapultMotors.position(degrees);
-  catapultMotors.spin(forward, -100, percent);
-  wait(releaseMs, msec);
-  releaseDegrees = fabs(catapultMotors.position(degrees) - before);
-}
-
-// Measure the cock that just finished (call it BEFORE stopping the motors,
-// so the current is the current while pushing), print it, and stop.
+// Measure the cock that just finished (BEFORE stopping the motors, so the
+// current is the current while pushing), stop the motors, and print it.
 void finishAndReport(const char *stoppedBy) {
   report.number++;
   report.source = cockSource;
@@ -53,6 +44,7 @@ void finishAndReport(const char *stoppedBy) {
   report.currentAmps = catapultMotors.current(amp);
   catapultMotors.stop();
   releaseDegrees = 0;
+  cocking = false;
 
   if (report.number == 1) {
     printf("cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,"
@@ -63,6 +55,57 @@ void finishAndReport(const char *stoppedBy) {
          report.stoppedBy, report.motorTempC,
          (int)(report.currentAmps * 1000));
   fflush(stdout);
+}
+
+// The background loop: every 10 ms, if a cock is in progress, check whether
+// the catapult has stopped moving (cocked) or run out of time.
+int cockWatcher() {
+  while (true) {
+    if (cocking) {
+      uint32_t now = timer::system();
+      double position = catapultMotors.position(degrees);
+      // Give the motors 300 ms to get going before checking for "stopped"
+      if (now - cockingStarted >= 300) {
+        // Cocked = moved less than cockStillDegrees in the last cockStillMs.
+        // Each time they move further than that, start the count again.
+        if (fabs(position - lastMovedPosition) >= tuning::cockStillDegrees) {
+          lastMovedPosition = position; // still moving
+          lastMovedTime = now;
+        }
+        if (now - lastMovedTime >= (uint32_t)tuning::cockStillMs) {
+          finishAndReport("still"); // stopped against the end stop: cocked
+        } else if (now - cockingStarted >= (uint32_t)tuning::cockTimeoutMs) {
+          finishAndReport("timeout");
+        }
+      } else {
+        lastMovedPosition = position;
+        lastMovedTime = now;
+      }
+    }
+    wait(10, msec);
+  }
+  return 0;
+}
+
+// Start pulling back. The background loop stops the motors when it's cocked.
+void startCocking(const char *source) {
+  static vex::task watcher(cockWatcher); // started the first time we get here
+  cockSource = source;
+  cockStartPosition = catapultMotors.position(degrees);
+  lastMovedPosition = cockStartPosition;
+  cockingStarted = timer::system();
+  lastMovedTime = cockingStarted;
+  catapultMotors.spin(forward, 100, percent);
+  cocking = true;
+}
+
+// Spin backward for `releaseMs` to release (fire), noting how far it turned.
+void release(int releaseMs) {
+  cocking = false; // a release always wins over an unfinished cock
+  double before = catapultMotors.position(degrees);
+  catapultMotors.spin(forward, -100, percent);
+  wait(releaseMs, msec);
+  releaseDegrees = fabs(catapultMotors.position(degrees) - before);
 }
 } // namespace
 
@@ -102,30 +145,8 @@ void releaseAndStartCocking(int releaseMs) {
 }
 
 int finishCocking() {
-  // Give the motors 300 ms to get going before checking for "stopped"
-  while (timer::system() - cockingStarted < 300) {
-    wait(10, msec);
-  }
-  // Cocked = the motors have stopped moving: they have moved less than
-  // cockStillDegrees in the last cockStillMs. Each time they move further
-  // than that, start the count again from there.
-  double lastMovedPosition = catapultMotors.position(degrees);
-  uint32_t lastMovedTime = timer::system();
-  while (true) {
-    uint32_t now = timer::system();
-    double position = catapultMotors.position(degrees);
-    if (fabs(position - lastMovedPosition) >= tuning::cockStillDegrees) {
-      lastMovedPosition = position; // still moving
-      lastMovedTime = now;
-    }
-    if (now - lastMovedTime >= (uint32_t)tuning::cockStillMs) {
-      finishAndReport("still"); // stopped against the end stop: cocked
-      break;
-    }
-    if (now - cockingStarted >= (uint32_t)tuning::cockTimeoutMs) {
-      finishAndReport("timeout");
-      break;
-    }
+  // The background loop does the work; just wait until it says "done"
+  while (cocking) {
     wait(10, msec);
   }
   return report.ms;
