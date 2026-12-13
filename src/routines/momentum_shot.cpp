@@ -1,8 +1,8 @@
 // ============================================================================
 // momentum_shot.cpp: the momentum shot and the momentum trip
 // ----------------------------------------------------------------------------
-// Not on a button at the moment: the bar shot (bar_shot.cpp) replaced it on
-// Semi-Auto F Up. Kept so the two can be compared.
+// The bar shot (bar_shot.cpp) replaced it on Semi-Auto F Up. It is on L3
+// (click the left joystick) in Semi-Auto so the two can be compared.
 //
 // momentumShot(shot): start in the Load Zone with a Bean Bag loaded, lined up
 // along the wall.

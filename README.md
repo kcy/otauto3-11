@@ -91,7 +91,7 @@ The rules every routine follows:
 
 **3. Put its numbers in** [include/tuning.h](include/tuning.h) (the `200` and `3000` above), with units and how to tune them.
 
-**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. `onPress` only accepts routines with no inputs; a routine that takes settings needs a small no-input routine that calls it (see `momentumTrip()`). Free inputs in Semi-Auto: **L3** (click the left joystick), the right joystick (Axis B / Axis D) and the Touch LED.
+**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. `onPress` only accepts routines with no inputs; a routine that takes settings needs a small no-input routine that calls it (see `momentumTrip()`). Free inputs in Semi-Auto: the right joystick (Axis B / Axis D) and the Touch LED (L3 runs the momentum trip, for comparison; it can be reused).
 
 **5. Build, test on the robot, commit.** Test cancelling it too.
 
@@ -176,6 +176,7 @@ The same controls as Starter Mode, except:
 
 - **E Up fires the catapult in place** (no driving), then re-cocks it. The arm must be above 200° or the brain beeps.
 - **Only E Down** (hold 0.5 s) stops everything; E Up no longer does.
+- **L3 (click the left joystick) runs one momentum trip**: the earlier shot, fired while still moving. It is there to compare with the bar trip.
 - **F Up runs one bar trip** ([src/routines/bar_shot.cpp](src/routines/bar_shot.cpp)): a bar shot, then the drive back to the Load Zone.
 
    1. **Fast:** reverses toward the bar until the back distance sensor reads `barSlowDownDis` (200 mm).
@@ -190,7 +191,7 @@ The same controls as Starter Mode, except:
 
 Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds to stay pressed against the wall. The arm must be above 200°, or the brain beeps. The arm buttons pause during a trip, so the arm can't be lowered into the catapult's path mid-shot. Push the left joystick hard forward or back during a trip to cancel it and take back control.
 
-**The momentum shot** (the earlier F Up: reverse and fire while still moving, at 470 mm from the bar) is still in the code as `momentumShot()` / `momentumTrip()` in [src/routines/momentum_shot.cpp](src/routines/momentum_shot.cpp), but it is not on a button. To compare it with the bar shot, turn on the commented-out line in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp), which puts it on **L3** (click the left joystick). Its settings are a named preset in `tuning.h` (`momentumL3`); the old `fireDistances` list is commented out there.
+**The momentum shot** (the earlier F Up: reverse and fire while still moving, at 470 mm from the bar) is still in the code as `momentumShot()` / `momentumTrip()` in [src/routines/momentum_shot.cpp](src/routines/momentum_shot.cpp), and is on **L3** (click the left joystick) in Semi-Auto so the two can be compared. The shot readout says which kind each shot was. Its settings are a named preset in `tuning.h` (`momentumL3`); the old `fireDistances` list is commented out there.
 
 ### Shot readout (finding out why shots land differently)
 
@@ -319,11 +320,12 @@ The most common ones:
 | `barSlowDownDis` | 200 mm | Where the bar shot slows down before the bar. Bigger = slows earlier (gentler, but a slower trip) | Make it bigger if the robot hits the bar hard |
 | `barContactDis` | 65 mm | The back sensor reading that means "at the bar" | Push the robot against the bar and read `Backdis` |
 | `barSettleMs` | 200 ms | How long the robot presses on the bar before firing. Bigger = steadier shot, slower trip | Make it bigger if the readout shows the wheels still moving when it fired |
-| `barReleaseMs` | 200 ms | How long the catapult release runs for a bar shot | |
+| `barReleaseMs` | 300 ms | How long the catapult release runs for a bar shot. The same as the E Up fire button (`fireReleaseMs`), so a shot tuned by hand at the bar carries over | |
+| `armL4SlowFrom`, `armL4SlowSpeed` | 220°, 100% | Slowing the arm before it drops a bag on L4: past `armL4SlowFrom` it carries on at `armL4SlowSpeed`. 100 = no slow-down | Try 40. If bags still get pushed, slow down earlier (smaller `armL4SlowFrom`) |
 | `barReverseLeft/Right`, `barSlowLeft/Right`, `barPressLeft/Right` | −86/−100, −35/−40, −20/−20 | Bar shot speeds: fast, slow, and the light press. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
 | `loadZoneDis` | 182 mm | Where `returnToLoadZone()` stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
 | `shuttleForwardLeft/Right` | 84/100 | Speeds on the way back to the Load Zone | Change the difference if the robot drifts off the wall |
-| `momentumL3` | 470 mm, −86/−100 | Momentum shot preset: fire distance and reverse speeds (not on a button now) | |
+| `momentumL3` | 470 mm, −86/−100 | Momentum shot preset (Semi-Auto L3): fire distance and reverse speeds | |
 | `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The momentum shot's move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
 | `replayDistanceKp`, `replayHeadingKp` | 1.0, 2.0 | Teach Mode replay: how hard it corrects distance and heading errors | Bigger if the robot drifts off the recorded path; smaller if it wobbles |

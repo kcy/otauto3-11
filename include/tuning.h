@@ -58,6 +58,18 @@ const double armHoldAbove = 80;
 const double armL4Reached = 150;
 const double armL4SettledRpm = 7;
 
+// Slowing the arm before it drops the Bean Bag on L4: once the arm is past
+// armL4SlowFrom degrees, it carries on at armL4SlowSpeed percent, not 100.
+// A slower finish puts the bag down more gently, so it is less likely to
+// push the bags already there.
+//   armL4SlowSpeed = 100  no slow-down (how it has always worked)
+//   armL4SlowSpeed = 40   a gentle finish; try this first
+// Don't go below about 15: the arm has to keep moving faster than
+// armL4SettledRpm until it reaches the top.
+// armL4SlowFrom can't be less than armL4Reached. Bigger = slows down later.
+const double armL4SlowFrom = 220;
+const double armL4SlowSpeed = 100;
+
 // Lowering: the arm counts as "down" when it slows below this speed (rpm).
 const double armDownStallRpm = 8;
 
@@ -78,7 +90,7 @@ const int cockTimeoutMs = 2300;
 // Semi-Auto trips: Load Zone -> shot -> Load Zone
 // ---------------------------------------------------------------------------
 // A trip is a shot routine followed by returnToLoadZone(). There are two
-// shots: the bar shot (F Up) and the momentum shot (not on a button now).
+// shots: the bar shot (F Up) and the momentum shot (L3, to compare).
 
 // Where returnToLoadZone() stops, as the front sensor reading (mm).
 // To find a value: park the robot where it should stop, read Frontdis on the
@@ -129,15 +141,18 @@ const int barPressLeft = -20;
 const int barPressRight = -20;
 const int barSettleMs = 200;
 
-// 4. Fire: how long the catapult release runs (ms). 200 is what the
-//    original code used for its shot at the bar.
-const int barReleaseMs = 200;
+// 4. Fire: how long the catapult release runs (ms). The same as
+//    fireReleaseMs (the E Up fire button), so a shot tuned by hand at the
+//    bar with E Up lands the same from the bar trip. (The original code used
+//    200 for its shot at the bar; too short could cut the shot's power.)
+const int barReleaseMs = 300;
 
 // ---------------------------------------------------------------------------
 // Momentum shot: reverse toward the bar and fire while still moving
 // ---------------------------------------------------------------------------
-// Not on a button at the moment (the bar shot replaced it on F Up), but kept
-// so the two can be compared. See semiAutoButtons() in driver_modes.cpp.
+// The bar shot replaced it on F Up. It is on L3 (click the left joystick) in
+// Semi-Auto so the two can be compared. See semiAutoButtons() in
+// driver_modes.cpp.
 
 // The settings for one momentum shot. momentumShot() takes one of these, so
 // different targets can have different settings.

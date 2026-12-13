@@ -47,9 +47,9 @@ void starterButtons() {
 void semiAutoButtons() {
   sharedButtons();
   onPress(Controller.ButtonFUp, barTrip); // routine: bar shot, then back to the Load Zone
-  // The old momentum shot, to compare with the bar shot. To try it, remove
-  // the // at the start of the next line (L3 = click the left joystick):
-  // onPress(Controller.ButtonL3, momentumTrip);
+  // The old momentum shot, to compare with the bar shot (L3 = click the left
+  // joystick). To take it off the button, put // at the start of the line.
+  onPress(Controller.ButtonL3, momentumTrip);
   onPress(Controller.ButtonEUp, catapult::fireIfArmClear);
   onHold(Controller.ButtonEDown, 500, stopEverything);
 }

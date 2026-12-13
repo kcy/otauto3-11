@@ -13,8 +13,14 @@ void raiseToL4() {
   while (armMotor.position(degrees) < tuning::armL4Reached) {
     wait(10, msec);
   }
-  // ...then until it slows down at the top
+  // ...then until it slows down at the top. On the way, once it is past
+  // armL4SlowFrom, switch to the gentler armL4SlowSpeed (see tuning.h).
+  bool slowed = false;
   while (armMotor.velocity(rpm) > tuning::armL4SettledRpm) {
+    if (!slowed && armMotor.position(degrees) >= tuning::armL4SlowFrom) {
+      armMotor.spin(forward, tuning::armL4SlowSpeed, percent);
+      slowed = true;
+    }
     wait(10, msec);
   }
   wait(100, msec);
