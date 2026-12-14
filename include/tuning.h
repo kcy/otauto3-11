@@ -94,31 +94,62 @@ const double cockStillDegrees = 3;
 const int cockStillMs = 250;
 const int cockTimeoutMs = 4000;
 
-// How far to cock, as a percent of a full cock. Use it to tune shot power:
-//   100 = full: pull until it stops against the end stop (the strongest and
-//         most repeatable shot)
+// HOW FAR TO COCK: two ways to choose from. Every way of cocking uses the
+// one picked here (F Down, R3, E Up, the trips, startup).
+//
+//   true  = STRETCH (the new way): count from where the rubber bands start
+//           stretching, set by cockStretchPercent below.
+//   false = TRAVEL (the earlier way): count from where the cock started,
+//           set by cockPercent below.
+//
+// Why two? The first part of every cock is slack: the motors spin freely
+// (about 120 rpm) before they catch the catapult. The slack changes from shot
+// to shot (600-700 degrees on 2026-12-13), so TRAVEL stops at a slightly
+// different stretch each time. STRETCH notices the moment the motors slow
+// down (the bands are loading) and counts from there, so the slack doesn't
+// matter. To go back to the earlier way, change true to false.
+const bool cockFromStretch = true;
+
+// STRETCH: how far to stretch the bands, as a percent of a full stretch
+// (fullStretchDegrees, from the moment the motors slow down to the end stop).
+//   100 = full: pull until it stops against the end stop
+//    90 = stop after 90% of fullStretchDegrees (a gentler shot), and so on
+// Change it in steps of 2-5 and take several shots at each step.
+// (cockPercent 97 in TRAVEL was roughly 85-90 here.)
+const int cockStretchPercent = 90;
+
+// How far the motors turn from the moment they slow down to the end stop.
+// Measured on the robot (2026-12-13): 592-611 degrees. If the robot is
+// rebuilt, read afterLoadDeg in the cock log for a few full cocks
+// (cockStretchPercent = 100) and put the average here.
+const int fullStretchDegrees = 600;
+
+// How the robot spots the bands loading: the motor speed falls below this
+// share of the fastest speed so far in that cock (0.85 = 85%). It compares
+// with its own fastest speed, not a fixed number, so a weaker battery (which
+// spins slower) doesn't fool it. Turning freely the speed wobbles about 5%;
+// when the bands load it drops about 25%.
+const double cockLoadSpeedFraction = 0.85;
+
+// STRETCH only: if a cock stops (the motors can't pull any further) this many
+// degrees or more before its target, the log says "short" and the brain
+// beeps: the shot will be weak. Usually it means the battery is low.
+const int cockShortDegrees = 30;
+
+// TRAVEL: how far to cock, as a percent of a full cock (fullCockDegrees).
+//   100 = full: pull until it stops against the end stop
 //    90 = stop after 90% of fullCockDegrees (a gentler shot), and so on
-// Change it in steps of 5 and take several shots at each step. Below about
-// 50 the catapult may barely move, because the first part of the pull only
-// takes up slack.
-// Every way of cocking uses it (F Down, R3, E Up, the trips, startup). F Down
-// after a partial cock does not pull further: it only finishes a cock that
-// was cut short. Turn the robot on with the catapult released (fired), so the
-// startup cock is measured from the bottom too.
+// 97 put 6 of 6 bar shots on L3 in one round, but not in every round,
+// because of the slack (see above).
 const int cockPercent = 97;
 
-// How far the motors turn for a full cock, from released to the end stop.
-// Measured on the robot (2026-12-13): 1182-1301 degrees, about 1250 on
-// average. If the robot is rebuilt, read travelDeg in the cock log for a few
-// full cocks and put the average here.
+// TRAVEL: how far the motors turn for a full cock, from released to the end
+// stop. Measured on the robot (2026-12-13): 1182-1301 degrees, about 1250.
 const int fullCockDegrees = 1250;
 
-// MEASURING ONLY (does not change how it cocks). The cock log reports loadDeg:
-// the travel at which the catapult motor current first reaches this many
-// amps, our guess at where the motors stop turning freely and start
-// stretching the rubber bands. If the cockmA profile lines show the bands
-// loading at a different current, change this number.
-const double cockLoadAmps = 0.5;
+// Both ways: F Down after a partial cock does not pull further; it only
+// finishes a cock that was cut short. Turn the robot on with the catapult
+// released (fired), so the startup cock is measured from the bottom too.
 
 // ---------------------------------------------------------------------------
 // Semi-Auto trips: Load Zone -> shot -> Load Zone

@@ -28,8 +28,9 @@ void fire();
 // Use this one for button presses.
 void fireIfArmClear();
 
-// Cock the catapult: pull it back to tuning::cockPercent (100 = until it stops
-// against the end stop; tuning::cockTimeoutMs at most).
+// Cock the catapult: pull it back as far as tuning.h says (cockFromStretch
+// picks the way; 100% = until it stops against the end stop;
+// tuning::cockTimeoutMs at most).
 void cock();
 
 // The same, for startup homing (reported as "startup" in the cock log).
@@ -53,15 +54,20 @@ struct CockReport {
   int releaseDegrees = 0;      // how far the motors turned backward to release (0 = no release)
   int travelDegrees = 0;       // how far the motors turned forward while cocking
   int ms = 0;                  // how long cocking took
-  const char *stoppedBy = "";  // why it stopped: "still" (cocked to the end stop),
-                               // "partial" (reached cockPercent), "already"
-                               // (already cocked that far) or "timeout"
+  const char *stoppedBy = "";  // why it stopped:
+                               //   "still"   stopped against the end stop (full)
+                               //   "stretch" reached cockStretchPercent (STRETCH)
+                               //   "partial" reached cockPercent (TRAVEL)
+                               //   "short"   couldn't reach its target (STRETCH):
+                               //             a weak shot; low battery?
+                               //   "already" was already cocked that far
+                               //   "timeout" ran out of time
   int motorTempC = 0;          // the warmer catapult motor's temperature (Celsius)
   double currentAmps = 0;      // motor current just before stopping (high = pushing hard)
-  int loadDegrees = -1;        // travel when the current first reached
-                               // tuning::cockLoadAmps: roughly where the bands
-                               // start stretching (-1 = never)
-  int afterLoadDegrees = -1;   // travel after that point (-1 = never)
+  int loadDegrees = -1;        // travel when the motors slowed down: where the
+                               // bands started stretching (-1 = not found)
+  int afterLoadDegrees = -1;   // how far the bands are stretched (-1 = not found)
+  int batteryMillivolts = 0;   // battery voltage at the end of the cock
 };
 
 // The last cock's measurements (number == 0 until the first cock).

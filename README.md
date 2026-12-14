@@ -203,7 +203,7 @@ Every bar shot and momentum shot records what the robot measured at the moment i
 | `Trig 62 Fire 55` | Back sensor (mm). `Trig`: the reading that started the shot (bar shot: when it found the bar, before pressing on it; momentum shot: when it fired). `Fire`: the reading at the moment it fired. The terminal line also has `readingBefore`, the reading just before `Trig` | the robot fires from different spots. For a bar shot, `Fire` should be nearly the same every time; if not, make `barSettleMs` bigger |
 | `L-2 R0` | Left and right wheel speeds (rpm). About 0 for a bar shot | the robot was still moving when it fired: make `barSettleMs` bigger |
 | `Batt 86% 7.9V` | Battery charge | the battery is the cause: always practice and compete on a full battery |
-| `Cock 1250d 2.8s s` | The cock this shot was **fired from**: how far the catapult pulled back (degrees), how long it took, and why it stopped: `s` = still (at the end stop), `p` = partial (reached `cockPercent`), `t` = timeout | the catapult or its rubber bands aren't behaving the same each time |
+| `Ck 1250 2.8s stre` | The cock this shot was **fired from**: how far the catapult pulled back (degrees), how long it took, and the first letters of why it stopped: `stil` = at the end stop (full), `stre` = reached `cockStretchPercent`, `part` = reached `cockPercent`, `shor` = couldn't reach its target (weak shot), `time` = timeout | the catapult or its rubber bands aren't behaving the same each time |
 | `Head -84.5` | Heading (degrees) | the robot's angle against the wall varies (left/right misses) |
 
 **Where to see it:**
@@ -328,7 +328,7 @@ The most common ones:
 
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
-| `cockPercent` | 100 | How far the catapult cocks, as a percent of a full cock (`fullCockDegrees`, about 1250°). 100 = all the way to the end stop (strongest). Smaller = gentler shots | Change it in steps of 5 and take several shots at each step. The cock log shows `partial` when it stopped at this amount |
+| `cockFromStretch`, `cockStretchPercent` | true, 90 | How far the catapult cocks. `true` = STRETCH: counts from where the rubber bands start stretching (the motors slow down), so the slack before it doesn't matter. `cockStretchPercent` is a percent of a full stretch (`fullStretchDegrees`, about 600°); 100 = all the way to the end stop. `false` = TRAVEL, the earlier way, set by `cockPercent` (97) | Change `cockStretchPercent` in steps of 2–5 and take several shots at each step. The cock log says `stretch` when it stopped at the target, `short` (with a beep) if it couldn't get there |
 | `barSlowDownDis` | 200 mm | Where the bar shot slows down before the bar. Bigger = slows earlier (gentler, but a slower trip) | Make it bigger if the robot hits the bar hard |
 | `barContactDis` | 65 mm | The back sensor reading that means "at the bar" | Push the robot against the bar and read `Backdis` |
 | `barSettleMs` | 200 ms | How long the robot presses on the bar before firing. Bigger = steadier shot, slower trip | Make it bigger if the readout shows the wheels still moving when it fired |

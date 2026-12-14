@@ -1,10 +1,14 @@
 // ============================================================================
 // catapult.cpp: how firing and cocking work
 // ----------------------------------------------------------------------------
-// See include/catapult.h. "Cocked" means the motors have stopped moving
-// because the catapult is pushing against its end stop.
+// See include/catapult.h. The catapult is a ratchet: spinning the motors
+// forward pulls it back (cocks it); spinning them backward moves a lever that
+// releases it all at once (fires it).
 //
-// How far it cocks is set by tuning::cockPercent (100 = to the end stop).
+// How far it cocks: tuning::cockFromStretch picks one of two ways.
+//   STRETCH (stretchTargetReached): count from where the bands start loading
+//   TRAVEL  (travelTargetReached):  count from where the cock started
+// Either way, 100% means "pull until it stops against the end stop".
 //
 // Cocking is watched by a small background loop (cockWatcher), so the motors
 // stop THE MOMENT the catapult is cocked, even while a routine is busy doing
@@ -13,13 +17,10 @@
 //
 // Every cock is measured and printed to the VEX terminal as one line:
 //   cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,
-//        currentMilliamps,loadDeg,afterLoadDeg
+//        currentMilliamps,loadDeg,afterLoadDeg,batteryMv
 // followed by two "profile" lines: the motor current (mA) and speed (rpm)
-// every 50 degrees of travel. They show where the motors stop turning freely
-// (slack) and start stretching the rubber bands: loadDeg is our guess at that
-// point, the first time the current reaches tuning::cockLoadAmps, and
-// afterLoadDeg is the travel after it. This is measuring only: it does not
-// change how far the catapult cocks.
+// every 50 degrees of travel. loadDeg is where the motors slowed down (the
+// bands started loading) and afterLoadDeg is how far they turned after it.
 // ============================================================================
 #include "vex.h"
 
@@ -34,53 +35,85 @@ double lastMovedPosition = 0;  // for the "stopped moving" check
 uint32_t lastMovedTime = 0;
 const char *cockSource = "";
 int releaseDegrees = 0; // set by a release, reported with the next cock
-// How far it has been pulled back since the last release, and how far this
-// cock should go (0 = all the way to the end stop).
+
+// TRAVEL: how far it has been pulled back since the last release, and how
+// far this cock should go (0 = all the way to the end stop).
 double travelSinceRelease = 0;
 double targetTravel = 0;
 
-// Measuring where the bands start loading (see the top of this file)
+// STRETCH: how far the bands have been stretched since the last release, and
+// how far this cock should stretch them (0 = all the way to the end stop).
+// atEndStop is true once a cock has stopped against the end stop.
+double stretchSinceRelease = 0;
+bool atEndStop = false;
+double targetStretch = 0;
+// While cocking: the fastest speed so far, and where the bands started
+// loading (-1 = not yet). stretchAtStart is the stretch from earlier cocks
+// (for an F Down after a cock that was cut short).
+double fastestRpm = 0;
+int slowChecks = 0;
+double loadStartTravel = -1;
+double stretchAtStart = 0;
+
+// The profile printed after each cock line
 const int profileStep = 50; // degrees between profile samples
 const int profileMax = 32;  // samples (32 x 50 = 1600 degrees, more than a cock)
 int profileMilliamps[profileMax];
 int profileRpm[profileMax];
 int profileCount = 0;
-double loadStartTravel = -1; // -1 = the current never reached cockLoadAmps
 
 CockReport report;
+
+// How far the bands are stretched right now (0 until they start loading).
+double stretchNow(double travel) {
+  if (loadStartTravel < 0) {
+    return 0;
+  }
+  return stretchAtStart + travel - loadStartTravel;
+}
+
+bool isShort(const char *stoppedBy) { return strcmp(stoppedBy, "short") == 0; }
+bool isStill(const char *stoppedBy) { return strcmp(stoppedBy, "still") == 0; }
 
 // Measure the cock that just finished (BEFORE stopping the motors, so the
 // current is the current while pushing), stop the motors, and print it.
 void finishAndReport(const char *stoppedBy) {
+  double travel = fabs(catapultMotors.position(degrees) - cockStartPosition);
   report.number++;
   report.source = cockSource;
   report.releaseDegrees = releaseDegrees;
-  report.travelDegrees =
-      fabs(catapultMotors.position(degrees) - cockStartPosition);
+  report.travelDegrees = travel;
   report.ms = timer::system() - cockingStarted;
   report.stoppedBy = stoppedBy;
   double leftTemp = catapultLeft.temperature(temperatureUnits::celsius);
   double rightTemp = catapultRight.temperature(temperatureUnits::celsius);
   report.motorTempC = leftTemp > rightTemp ? leftTemp : rightTemp;
   report.currentAmps = catapultMotors.current(amp);
+  report.batteryMillivolts = Brain.Battery.voltage(volt) * 1000;
+  report.loadDegrees = loadStartTravel < 0 ? -1 : (int)loadStartTravel;
+  report.afterLoadDegrees = loadStartTravel < 0 ? -1 : (int)stretchNow(travel);
   catapultMotors.stop();
-  travelSinceRelease += report.travelDegrees;
-  releaseDegrees = 0;
   cocking = false;
 
-  report.loadDegrees = loadStartTravel < 0 ? -1 : (int)loadStartTravel;
-  report.afterLoadDegrees =
-      loadStartTravel < 0 ? -1 : report.travelDegrees - report.loadDegrees;
+  // Remember how far it is cocked, for an F Down that comes next
+  travelSinceRelease += travel;
+  if (isStill(stoppedBy)) {
+    atEndStop = true; // as far as it goes
+  }
+  if (loadStartTravel >= 0) {
+    stretchSinceRelease = stretchNow(travel);
+  }
+  releaseDegrees = 0;
 
   if (report.number == 1) {
     printf("cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,"
-           "currentMilliamps,loadDeg,afterLoadDeg\n");
+           "currentMilliamps,loadDeg,afterLoadDeg,batteryMv\n");
   }
-  printf("cock,%d,%s,%d,%d,%d,%s,%d,%d,%d,%d\n", report.number, report.source,
-         report.releaseDegrees, report.travelDegrees, report.ms,
-         report.stoppedBy, report.motorTempC,
+  printf("cock,%d,%s,%d,%d,%d,%s,%d,%d,%d,%d,%d\n", report.number,
+         report.source, report.releaseDegrees, report.travelDegrees,
+         report.ms, report.stoppedBy, report.motorTempC,
          (int)(report.currentAmps * 1000), report.loadDegrees,
-         report.afterLoadDegrees);
+         report.afterLoadDegrees, report.batteryMillivolts);
   // The profile lines: one value every 50 degrees of travel (0, 50, 100...)
   if (profileCount > 0) {
     printf("cockmA,%d", report.number);
@@ -94,47 +127,87 @@ void finishAndReport(const char *stoppedBy) {
     printf("\n");
   }
   fflush(stdout);
+
+  if (isShort(stoppedBy)) {
+    Brain.playNote(3, 1, 200); // low beep: this shot will be weak
+  }
+}
+
+// Spot where the bands start loading: the motors slow down below
+// cockLoadSpeedFraction of their fastest speed so far in this cock (two
+// checks in a row, so one odd reading doesn't count). The first 300 ms are
+// skipped, because the motors are still getting up to speed.
+void watchForLoad(uint32_t now, double travel, double rpm) {
+  if (rpm > fastestRpm) {
+    fastestRpm = rpm;
+  }
+  if (loadStartTravel >= 0 || now - cockingStarted < 300) {
+    return; // already found, or too early to tell
+  }
+  if (rpm < fastestRpm * tuning::cockLoadSpeedFraction) {
+    slowChecks++;
+    if (slowChecks >= 2) {
+      loadStartTravel = travel;
+    }
+  } else {
+    slowChecks = 0;
+  }
+}
+
+// TRAVEL (the earlier way): far enough from where this cock started?
+bool travelTargetReached(double travel) {
+  return targetTravel > 0 && travel >= targetTravel;
+}
+
+// STRETCH (the new way): far enough from where the bands started loading?
+// Until the load point is found this is never true, so if it is never found
+// the cock simply goes on to the end stop (full).
+bool stretchTargetReached(double travel) {
+  return targetStretch > 0 && loadStartTravel >= 0 &&
+         stretchNow(travel) >= targetStretch;
 }
 
 // The background loop: every 10 ms, if a cock is in progress, check whether
-// the catapult has pulled back far enough (cockPercent), stopped moving
-// (cocked to the end stop) or run out of time.
+// the catapult has pulled back far enough, stopped moving (cocked to the end
+// stop) or run out of time.
 int cockWatcher() {
   while (true) {
     if (cocking) {
       uint32_t now = timer::system();
       double position = catapultMotors.position(degrees);
-
-      // Measuring only: the profile, and where the bands start loading. (The
-      // first 300 ms are skipped, because getting the motors up to speed
-      // draws a lot of current too.)
       double travel = fabs(position - cockStartPosition);
-      double amps = catapultMotors.current(amp);
+      double speed = fabs(catapultMotors.velocity(rpm));
+
+      // Profile for the log
       while (profileCount < profileMax &&
              travel >= profileCount * profileStep) {
-        profileMilliamps[profileCount] = amps * 1000;
-        profileRpm[profileCount] = fabs(catapultMotors.velocity(rpm));
+        profileMilliamps[profileCount] = catapultMotors.current(amp) * 1000;
+        profileRpm[profileCount] = speed;
         profileCount++;
       }
-      if (loadStartTravel < 0 && now - cockingStarted >= 300 &&
-          amps >= tuning::cockLoadAmps) {
-        loadStartTravel = travel;
-      }
+      watchForLoad(now, travel, speed); // (in both ways: for the log)
 
-      // A partial cock (cockPercent below 100) stops once it is far enough
-      if (targetTravel > 0 &&
-          fabs(position - cockStartPosition) >= targetTravel) {
+      if (tuning::cockFromStretch && stretchTargetReached(travel)) {
+        finishAndReport("stretch");
+      } else if (!tuning::cockFromStretch && travelTargetReached(travel)) {
         finishAndReport("partial");
       } else if (now - cockingStarted >= 300) {
         // (the motors get 300 ms to get going before checking for "stopped")
-        // Cocked = moved less than cockStillDegrees in the last cockStillMs.
+        // Stopped = moved less than cockStillDegrees in the last cockStillMs.
         // Each time they move further than that, start the count again.
         if (fabs(position - lastMovedPosition) >= tuning::cockStillDegrees) {
           lastMovedPosition = position; // still moving
           lastMovedTime = now;
         }
         if (now - lastMovedTime >= (uint32_t)tuning::cockStillMs) {
-          finishAndReport("still"); // stopped against the end stop: cocked
+          // It can't pull any further. Usually that's the end stop (cocked).
+          // In STRETCH, well before the target it means the motors are too
+          // weak to get there (low battery?).
+          bool wellShort = tuning::cockFromStretch && targetStretch > 0 &&
+                           loadStartTravel >= 0 &&
+                           stretchNow(travel) <
+                               targetStretch - tuning::cockShortDegrees;
+          finishAndReport(wellShort ? "short" : "still");
         } else if (now - cockingStarted >= (uint32_t)tuning::cockTimeoutMs) {
           finishAndReport("timeout");
         }
@@ -153,22 +226,46 @@ void startCocking(const char *source) {
   static vex::task watcher(cockWatcher); // started the first time we get here
   cockSource = source;
   profileCount = 0;
+  fastestRpm = 0;
+  slowChecks = 0;
   loadStartTravel = -1;
+  stretchAtStart = 0;
   cockStartPosition = catapultMotors.position(degrees);
   lastMovedPosition = cockStartPosition;
   cockingStarted = timer::system();
   lastMovedTime = cockingStarted;
 
-  targetTravel = 0; // 0 = all the way to the end stop
+  // TRAVEL target (0 = all the way to the end stop)
+  targetTravel = 0;
   if (tuning::cockPercent < 100) {
     int pct = tuning::cockPercent < 0 ? 0 : tuning::cockPercent;
-    targetTravel =
-        tuning::fullCockDegrees * pct / 100.0 - travelSinceRelease;
-    if (targetTravel <= 0) {
-      finishAndReport("already"); // already pulled back that far
+    targetTravel = tuning::fullCockDegrees * pct / 100.0 - travelSinceRelease;
+  }
+  // STRETCH target (0 = all the way to the end stop)
+  targetStretch = 0;
+  if (tuning::cockStretchPercent < 100) {
+    int pct = tuning::cockStretchPercent < 0 ? 0 : tuning::cockStretchPercent;
+    targetStretch = tuning::fullStretchDegrees * pct / 100.0;
+  }
+
+  // Already cocked that far? (an F Down after a full or partial cock)
+  if (tuning::cockFromStretch) {
+    if (targetStretch > 0 &&
+        (atEndStop || stretchSinceRelease >= targetStretch)) {
+      finishAndReport("already");
       return;
     }
+    if (stretchSinceRelease > 0) {
+      // The bands are already loaded from an earlier cock that stopped
+      // early: there is no slack left, so count from right here.
+      loadStartTravel = 0;
+      stretchAtStart = stretchSinceRelease;
+    }
+  } else if (tuning::cockPercent < 100 && targetTravel <= 0) {
+    finishAndReport("already");
+    return;
   }
+
   catapultMotors.spin(forward, 100, percent);
   cocking = true;
 }
@@ -181,6 +278,8 @@ void release(int releaseMs) {
   wait(releaseMs, msec);
   releaseDegrees = fabs(catapultMotors.position(degrees) - before);
   travelSinceRelease = 0; // the catapult is down again
+  stretchSinceRelease = 0;
+  atEndStop = false;
 }
 } // namespace
 
