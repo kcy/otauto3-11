@@ -113,6 +113,13 @@ const int cockPercent = 97;
 // full cocks and put the average here.
 const int fullCockDegrees = 1250;
 
+// MEASURING ONLY (does not change how it cocks). The cock log reports loadDeg:
+// the travel at which the catapult motor current first reaches this many
+// amps, our guess at where the motors stop turning freely and start
+// stretching the rubber bands. If the cockmA profile lines show the bands
+// loading at a different current, change this number.
+const double cockLoadAmps = 0.5;
+
 // ---------------------------------------------------------------------------
 // Semi-Auto trips: Load Zone -> shot -> Load Zone
 // ---------------------------------------------------------------------------

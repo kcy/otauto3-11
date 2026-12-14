@@ -12,7 +12,14 @@
 // stop for longer only heats the motors and wears the ratchet.
 //
 // Every cock is measured and printed to the VEX terminal as one line:
-//   cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,currentMilliamps
+//   cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,
+//        currentMilliamps,loadDeg,afterLoadDeg
+// followed by two "profile" lines: the motor current (mA) and speed (rpm)
+// every 50 degrees of travel. They show where the motors stop turning freely
+// (slack) and start stretching the rubber bands: loadDeg is our guess at that
+// point, the first time the current reaches tuning::cockLoadAmps, and
+// afterLoadDeg is the travel after it. This is measuring only: it does not
+// change how far the catapult cocks.
 // ============================================================================
 #include "vex.h"
 
@@ -31,6 +38,14 @@ int releaseDegrees = 0; // set by a release, reported with the next cock
 // cock should go (0 = all the way to the end stop).
 double travelSinceRelease = 0;
 double targetTravel = 0;
+
+// Measuring where the bands start loading (see the top of this file)
+const int profileStep = 50; // degrees between profile samples
+const int profileMax = 32;  // samples (32 x 50 = 1600 degrees, more than a cock)
+int profileMilliamps[profileMax];
+int profileRpm[profileMax];
+int profileCount = 0;
+double loadStartTravel = -1; // -1 = the current never reached cockLoadAmps
 
 CockReport report;
 
@@ -53,14 +68,31 @@ void finishAndReport(const char *stoppedBy) {
   releaseDegrees = 0;
   cocking = false;
 
+  report.loadDegrees = loadStartTravel < 0 ? -1 : (int)loadStartTravel;
+  report.afterLoadDegrees =
+      loadStartTravel < 0 ? -1 : report.travelDegrees - report.loadDegrees;
+
   if (report.number == 1) {
     printf("cock,number,source,releaseDeg,travelDeg,ms,stoppedBy,motorTempC,"
-           "currentMilliamps\n");
+           "currentMilliamps,loadDeg,afterLoadDeg\n");
   }
-  printf("cock,%d,%s,%d,%d,%d,%s,%d,%d\n", report.number, report.source,
+  printf("cock,%d,%s,%d,%d,%d,%s,%d,%d,%d,%d\n", report.number, report.source,
          report.releaseDegrees, report.travelDegrees, report.ms,
          report.stoppedBy, report.motorTempC,
-         (int)(report.currentAmps * 1000));
+         (int)(report.currentAmps * 1000), report.loadDegrees,
+         report.afterLoadDegrees);
+  // The profile lines: one value every 50 degrees of travel (0, 50, 100...)
+  if (profileCount > 0) {
+    printf("cockmA,%d", report.number);
+    for (int i = 0; i < profileCount; i++) {
+      printf(",%d", profileMilliamps[i]);
+    }
+    printf("\ncockrpm,%d", report.number);
+    for (int i = 0; i < profileCount; i++) {
+      printf(",%d", profileRpm[i]);
+    }
+    printf("\n");
+  }
   fflush(stdout);
 }
 
@@ -72,6 +104,23 @@ int cockWatcher() {
     if (cocking) {
       uint32_t now = timer::system();
       double position = catapultMotors.position(degrees);
+
+      // Measuring only: the profile, and where the bands start loading. (The
+      // first 300 ms are skipped, because getting the motors up to speed
+      // draws a lot of current too.)
+      double travel = fabs(position - cockStartPosition);
+      double amps = catapultMotors.current(amp);
+      while (profileCount < profileMax &&
+             travel >= profileCount * profileStep) {
+        profileMilliamps[profileCount] = amps * 1000;
+        profileRpm[profileCount] = fabs(catapultMotors.velocity(rpm));
+        profileCount++;
+      }
+      if (loadStartTravel < 0 && now - cockingStarted >= 300 &&
+          amps >= tuning::cockLoadAmps) {
+        loadStartTravel = travel;
+      }
+
       // A partial cock (cockPercent below 100) stops once it is far enough
       if (targetTravel > 0 &&
           fabs(position - cockStartPosition) >= targetTravel) {
@@ -103,6 +152,8 @@ int cockWatcher() {
 void startCocking(const char *source) {
   static vex::task watcher(cockWatcher); // started the first time we get here
   cockSource = source;
+  profileCount = 0;
+  loadStartTravel = -1;
   cockStartPosition = catapultMotors.position(degrees);
   lastMovedPosition = cockStartPosition;
   cockingStarted = timer::system();

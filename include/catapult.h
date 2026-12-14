@@ -58,6 +58,10 @@ struct CockReport {
                                // (already cocked that far) or "timeout"
   int motorTempC = 0;          // the warmer catapult motor's temperature (Celsius)
   double currentAmps = 0;      // motor current just before stopping (high = pushing hard)
+  int loadDegrees = -1;        // travel when the current first reached
+                               // tuning::cockLoadAmps: roughly where the bands
+                               // start stretching (-1 = never)
+  int afterLoadDegrees = -1;   // travel after that point (-1 = never)
 };
 
 // The last cock's measurements (number == 0 until the first cock).
