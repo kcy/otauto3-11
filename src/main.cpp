@@ -69,7 +69,7 @@ int main() {
 
   // Say hello on the VEX terminal, so you can check that printing from the
   // brain reaches the computer (see "Checking the VEX terminal" in README.md)
-  printf("86000A v2 started: %s mode\n",
+  printf("86000A v3 started: %s mode\n",
          currentMode == Mode::Starter      ? "Starter"
          : currentMode == Mode::SemiAuto   ? "Semi-Auto"
          : currentMode == Mode::Automation ? "Automation"

@@ -112,8 +112,8 @@ The plan is to build these as routines, each tested on its own Semi-Auto button 
 ## Building and downloading
 
 1. Install VS Code with the **VEX Robotics** extension.
-2. Open this folder. The extension reads [.vscode/vex_project_settings.json](.vscode/vex_project_settings.json): platform **IQ2**, language C++, project name `86000A-v2`.
-3. Connect the **brain** over USB (more reliable than going through the controller), then use **Build** / **Download** in the VEX extension. The program goes to **slot 3**.
+2. Open this folder. The extension reads [.vscode/vex_project_settings.json](.vscode/vex_project_settings.json): platform **IQ2**, language C++, project name `86000A-v3`.
+3. Connect the **brain** over USB (more reliable than going through the controller), then use **Build** / **Download** in the VEX extension. The program goes to **slot 1**.
 
 Build output goes to `build/`, which git ignores. If the robot seems to run old code, run **Clean**, then Build and Download again.
 
@@ -280,7 +280,7 @@ Printing from the brain shows up in VS Code's **Interactive Terminal** (not the 
 
 1. Connect the brain to the computer with USB (or the controller, linked to the brain).
 2. In VS Code settings, under VEX, **Enable User Terminal** must be set to Enable.
-3. Open the Interactive Terminal, then start the program. One line appears as soon as a mode is picked: `86000A v2 started: Teach mode`.
+3. Open the Interactive Terminal, then start the program. One line appears as soon as a mode is picked: `86000A v3 started: Teach mode`.
 4. In Teach Mode with nothing recorded, each tap of the Touch LED prints a numbered line: `// terminal test 1: ...`. Tap it a few times; every tap should add a line.
 
 If nothing appears: close VEXcode IQ and any other program that might be holding the brain's connection, unplug and replug the cable, and try again with the terminal already open.
