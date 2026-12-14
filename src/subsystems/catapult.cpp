@@ -202,9 +202,14 @@ int cockWatcher() {
         if (now - lastMovedTime >= (uint32_t)tuning::cockStillMs) {
           // It can't pull any further. Usually that's the end stop (cocked).
           // In STRETCH, well before the target it means the motors are too
-          // weak to get there (low battery?).
+          // weak to get there (low battery?). We only trust "how far
+          // stretched" if there was real slack first (200 degrees or more),
+          // or this cock carries on from an earlier one. If the catapult was
+          // already cocked (at startup, say), the motors slow down right
+          // away and the load point means nothing: that's just "still".
+          bool loadPointTrusted = loadStartTravel >= 200 || stretchAtStart > 0;
           bool wellShort = tuning::cockFromStretch && targetStretch > 0 &&
-                           loadStartTravel >= 0 &&
+                           loadPointTrusted &&
                            stretchNow(travel) <
                                targetStretch - tuning::cockShortDegrees;
           finishAndReport(wellShort ? "short" : "still");
