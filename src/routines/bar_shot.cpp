@@ -92,7 +92,8 @@ Result barShot() {
     return Result::NotReady;
   }
 
-  // 4. Fire, and note the readout at that moment
+  // 4. Fire, and note the readout at that moment (latestReading is the
+  //    reading that found the bar; the readout also reads the sensor now)
   recordShotFired("bar", latestReading, readingBefore);
   intake::stop();
   catapult::releaseAndStartCocking(tuning::barReleaseMs);

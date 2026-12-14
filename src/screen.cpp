@@ -87,11 +87,12 @@ void drawLastShot() {
   Brain.Screen.printAt(4, 15, "#%d %s", shot.number, shot.kind);
 
   Brain.Screen.setPenColor(white);
-  Brain.Screen.printAt(4, 33, "Fired %d p%d", shot.firedAt, shot.readingBefore);
+  // Back sensor: the reading that started the shot, and at the moment it fired
+  Brain.Screen.printAt(4, 33, "Trig %d Fire %d", shot.trigger, shot.atFire);
   Brain.Screen.printAt(4, 50, "L%d R%d", shot.leftRpm, shot.rightRpm);
   Brain.Screen.printAt(4, 67, "Batt %d%% %.1fV", shot.batteryPercent,
                        shot.batteryMillivolts / 1000.0);
-  // Cock: how far it pulled back (degrees), how long it took, and why it
+  // Cock it was fired from: how far it pulled back (degrees), how long it took, and why it
   // stopped (first letter: s = still, i.e. at the end stop; p = partial,
   // i.e. reached cockPercent; a = already cocked; t = timeout)
   Brain.Screen.printAt(4, 84, "Cock %dd %.1fs %c", shot.cockTravel,
