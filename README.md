@@ -203,7 +203,7 @@ Every bar shot and momentum shot records what the robot measured at the moment i
 | `Fired 62 p71` | Back sensor reading when it fired, and the reading just before it (mm) | the robot fires from different spots. For a bar shot the first number should be nearly the same every time |
 | `L-2 R0` | Left and right wheel speeds (rpm). About 0 for a bar shot | the robot was still moving when it fired: make `barSettleMs` bigger |
 | `Batt 86% 7.9V` | Battery charge | the battery is the cause: always practice and compete on a full battery |
-| `Cock 740ms` | How long the catapult took to cock again | the catapult or its rubber bands aren't behaving the same each time |
+| `Cock 1250d 2.8s s` | How far the catapult pulled back (degrees), how long it took, and why it stopped: `s` = still (at the end stop), `p` = partial (reached `cockPercent`), `t` = timeout | the catapult or its rubber bands aren't behaving the same each time |
 | `Head -84.5` | Heading (degrees) | the robot's angle against the wall varies (left/right misses) |
 
 **Where to see it:**
@@ -328,6 +328,7 @@ The most common ones:
 
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
+| `cockPercent` | 100 | How far the catapult cocks, as a percent of a full cock (`fullCockDegrees`, about 1250°). 100 = all the way to the end stop (strongest). Smaller = gentler shots | Change it in steps of 5 and take several shots at each step. The cock log shows `partial` when it stopped at this amount |
 | `barSlowDownDis` | 200 mm | Where the bar shot slows down before the bar. Bigger = slows earlier (gentler, but a slower trip) | Make it bigger if the robot hits the bar hard |
 | `barContactDis` | 65 mm | The back sensor reading that means "at the bar" | Push the robot against the bar and read `Backdis` |
 | `barSettleMs` | 200 ms | How long the robot presses on the bar before firing. Bigger = steadier shot, slower trip | Make it bigger if the readout shows the wheels still moving when it fired |

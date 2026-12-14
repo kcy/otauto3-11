@@ -94,6 +94,25 @@ const double cockStillDegrees = 3;
 const int cockStillMs = 250;
 const int cockTimeoutMs = 4000;
 
+// How far to cock, as a percent of a full cock. Use it to tune shot power:
+//   100 = full: pull until it stops against the end stop (the strongest and
+//         most repeatable shot)
+//    90 = stop after 90% of fullCockDegrees (a gentler shot), and so on
+// Change it in steps of 5 and take several shots at each step. Below about
+// 50 the catapult may barely move, because the first part of the pull only
+// takes up slack.
+// Every way of cocking uses it (F Down, R3, E Up, the trips, startup). F Down
+// after a partial cock does not pull further: it only finishes a cock that
+// was cut short. Turn the robot on with the catapult released (fired), so the
+// startup cock is measured from the bottom too.
+const int cockPercent = 100;
+
+// How far the motors turn for a full cock, from released to the end stop.
+// Measured on the robot (2026-12-13): 1182-1301 degrees, about 1250 on
+// average. If the robot is rebuilt, read travelDeg in the cock log for a few
+// full cocks and put the average here.
+const int fullCockDegrees = 1250;
+
 // ---------------------------------------------------------------------------
 // Semi-Auto trips: Load Zone -> shot -> Load Zone
 // ---------------------------------------------------------------------------

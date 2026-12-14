@@ -28,7 +28,8 @@ void fire();
 // Use this one for button presses.
 void fireIfArmClear();
 
-// Cock the catapult: pull it back until it stops (tuning::cockTimeoutMs max).
+// Cock the catapult: pull it back to tuning::cockPercent (100 = until it stops
+// against the end stop; tuning::cockTimeoutMs at most).
 void cock();
 
 // The same, for startup homing (reported as "startup" in the cock log).
@@ -52,7 +53,9 @@ struct CockReport {
   int releaseDegrees = 0;      // how far the motors turned backward to release (0 = no release)
   int travelDegrees = 0;       // how far the motors turned forward while cocking
   int ms = 0;                  // how long cocking took
-  const char *stoppedBy = "";  // why it stopped: "still" (cocked) or "timeout"
+  const char *stoppedBy = "";  // why it stopped: "still" (cocked to the end stop),
+                               // "partial" (reached cockPercent), "already"
+                               // (already cocked that far) or "timeout"
   int motorTempC = 0;          // the warmer catapult motor's temperature (Celsius)
   double currentAmps = 0;      // motor current just before stopping (high = pushing hard)
 };
