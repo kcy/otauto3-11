@@ -328,6 +328,7 @@ The most common ones:
 
 | Value | Default | What it does | How to find a good value |
 |---|---|---|---|
+| `lowBatteryPercent` | 75 | Below this battery charge the brain plays three low beeps (once per run) and prints `battery low` to the terminal. The charge comes in steps of 5, so 75 beeps at 70. 0 = off | Set it to 80 to be warned at 75 |
 | `cockFromStretch`, `cockStretchPercent` | true, 90 | How far the catapult cocks. `true` = STRETCH: counts from where the rubber bands start stretching (the motors slow down), so the slack before it doesn't matter. `cockStretchPercent` is a percent of a full stretch (`fullStretchDegrees`, about 600°); 100 = all the way to the end stop. `false` = TRAVEL, the earlier way, set by `cockPercent` (97) | Change `cockStretchPercent` in steps of 2–5 and take several shots at each step. The cock log says `stretch` when it stopped at the target, `short` (with a beep) if it couldn't get there |
 | `barSlowDownDis` | 200 mm | Where the bar shot slows down before the bar. Bigger = slows earlier (gentler, but a slower trip) | Make it bigger if the robot hits the bar hard |
 | `barContactDis` | 65 mm | The back sensor reading that means "at the bar" | Push the robot against the bar and read `Backdis` |

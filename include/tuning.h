@@ -335,4 +335,16 @@ const int runShootDis = 470;
 // little bigger than that.
 const int l4PostSeenDis = 260;
 
+// ---------------------------------------------------------------------------
+// Battery
+// ---------------------------------------------------------------------------
+
+// Low battery warning: when the battery charge drops below this percent, the
+// brain plays three low beeps and prints a line to the VEX terminal. It
+// warns once per program run. The brain reports the charge in steps of 5,
+// so 75 means it beeps when the charge reads 70. (On 2026-12-13, at 75% one
+// catapult cock stopped short because the motors were too weak.)
+// 0 = no warning.
+const int lowBatteryPercent = 75;
+
 } // namespace tuning

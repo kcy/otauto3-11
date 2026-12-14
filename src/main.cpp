@@ -43,6 +43,27 @@ void homeMechanisms() {
   armMotor.setPosition(0, degrees);
 }
 
+// Low battery warning: checks the battery every 5 seconds. The first time the
+// charge is below tuning::lowBatteryPercent, play three low beeps and print
+// a line to the VEX terminal. (Its own loop, so it works in every mode.)
+int lowBatteryWatcher() {
+  while (true) {
+    int percent = Brain.Battery.capacity();
+    if (percent < tuning::lowBatteryPercent) {
+      printf("battery low: %d%% %dmV\n", percent,
+             (int)(Brain.Battery.voltage(volt) * 1000));
+      fflush(stdout);
+      for (int i = 0; i < 3; i++) {
+        Brain.playNote(3, 1, 200); // low beep
+        wait(150, msec);
+      }
+      return 0; // warn once
+    }
+    wait(5, sec);
+  }
+  return 0;
+}
+
 } // namespace
 
 int main() {
@@ -75,6 +96,9 @@ int main() {
          : currentMode == Mode::Automation ? "Automation"
                                            : "Teach");
   fflush(stdout);
+
+  // Start the low battery warning (it runs in the background from now on)
+  vex::task batteryTask(lowBatteryWatcher);
 
   // 4. Home the mechanisms
   homeMechanisms();
