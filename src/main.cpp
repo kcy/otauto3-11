@@ -22,7 +22,7 @@ namespace {
 //   - nudge the arm up so the catapult can move freely
 //   - cock the catapult (pull it back until it stops)
 //   - lower the arm until it stops, then call that position 0 degrees
-// Each step gives up after about 2 s (the catapult after tuning::cockTimeoutMs),
+// Each step gives up after a time limit (the catapult after tuning::cockTimeoutMs),
 // so a disconnected motor can't freeze startup.
 void homeMechanisms() {
   touchLED.setColor(green);

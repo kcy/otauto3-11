@@ -86,9 +86,13 @@ const int fireReleaseMs = 300;
 // tight and the motors slow down, but they are still moving, so they keep
 // pulling. (The old rule, "slower than 3 rpm", stopped too early about half
 // the time.) cockTimeoutMs is the longest it will try, in case it never stops.
+// It was 2300, but a full cock takes longer than that: the robot's first cock
+// log showed the motors still turning hard when 2.3 s ran out, and the
+// catapult was not fully back. Normally a cock ends by "still" well before
+// this limit; if the cock log says "timeout", find out why before raising it.
 const double cockStillDegrees = 3;
 const int cockStillMs = 250;
-const int cockTimeoutMs = 2300;
+const int cockTimeoutMs = 4000;
 
 // ---------------------------------------------------------------------------
 // Semi-Auto trips: Load Zone -> shot -> Load Zone
