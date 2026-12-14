@@ -204,7 +204,7 @@ const int barStalledRpm = 5;
 //    steadier shot but a slower trip.
 const int barPressLeft = -20;
 const int barPressRight = -20;
-const int barSettleMs = 200;
+const int barSettleMs = 600;
 
 // 4. Fire: how long the catapult release runs (ms). The same as
 //    fireReleaseMs (the E Up fire button), so a shot tuned by hand at the
