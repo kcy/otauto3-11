@@ -105,7 +105,7 @@ const int cockTimeoutMs = 4000;
 // after a partial cock does not pull further: it only finishes a cock that
 // was cut short. Turn the robot on with the catapult released (fired), so the
 // startup cock is measured from the bottom too.
-const int cockPercent = 100;
+const int cockPercent = 97;
 
 // How far the motors turn for a full cock, from released to the end stop.
 // Measured on the robot (2026-12-13): 1182-1301 degrees, about 1250 on
