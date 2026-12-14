@@ -115,8 +115,14 @@ const bool cockFromStretch = true;
 //   100 = full: pull until it stops against the end stop
 //    90 = stop after 90% of fullStretchDegrees (a gentler shot), and so on
 // Change it in steps of 2-5 and take several shots at each step.
-// (cockPercent 97 in TRAVEL was roughly 85-90 here.)
-const int cockStretchPercent = 90;
+//
+// Bar shot results (2026-12-13, 600 ms press, 6 shots per round):
+//    90  mostly L2; those that reached L3 slid off or went over (2 rounds)
+//    94  4 on L2, 2 on L3 and stayed   <- set now
+//   100  reached L3 but bounced off, or overshot
+// Next to try: 97. Take 12-15 shots per setting if you can: 6 is a small
+// sample.
+const int cockStretchPercent = 94;
 
 // How far the motors turn from the moment they slow down to the end stop.
 // Measured on the robot (2026-12-13): 592-611 degrees. If the robot is
