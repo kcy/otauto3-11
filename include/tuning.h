@@ -68,7 +68,7 @@ const double armL4SettledRpm = 7;
 // armL4SettledRpm until it reaches the top.
 // armL4SlowFrom can't be less than armL4Reached. Bigger = slows down later.
 const double armL4SlowFrom = 220;
-const double armL4SlowSpeed = 100;
+const double armL4SlowSpeed = 40;
 
 // Lowering: the arm counts as "down" when it slows below this speed (rpm).
 const double armDownStallRpm = 8;

@@ -334,7 +334,7 @@ The most common ones:
 | `barContactDis` | 65 mm | The back sensor reading that means "at the bar" | Push the robot against the bar and read `Backdis` |
 | `barSettleMs` | 200 ms | How long the robot presses on the bar before firing. Bigger = steadier shot, slower trip | Make it bigger if the readout shows the wheels still moving when it fired |
 | `barReleaseMs` | 300 ms | How long the catapult release runs for a bar shot. The same as the E Up fire button (`fireReleaseMs`), so a shot tuned by hand at the bar carries over | |
-| `armL4SlowFrom`, `armL4SlowSpeed` | 220°, 100% | Slowing the arm before it drops a bag on L4: past `armL4SlowFrom` it carries on at `armL4SlowSpeed`. 100 = no slow-down | Try 40. If bags still get pushed, slow down earlier (smaller `armL4SlowFrom`) |
+| `armL4SlowFrom`, `armL4SlowSpeed` | 220°, 40% | Slowing the arm before it drops a bag on L4: past `armL4SlowFrom` it carries on at `armL4SlowSpeed`. 100 = no slow-down | If bags still get pushed, slow down earlier (smaller `armL4SlowFrom`) |
 | `barReverseLeft/Right`, `barSlowLeft/Right`, `barPressLeft/Right` | −86/−100, −35/−40, −20/−20 | Bar shot speeds: fast, slow, and the light press. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
 | `loadZoneDis` | 182 mm | Where `returnToLoadZone()` stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
 | `shuttleForwardLeft/Right` | 84/100 | Speeds on the way back to the Load Zone | Change the difference if the robot drifts off the wall |
