@@ -284,7 +284,8 @@ const double motorDegreesPerInch = 22.5;
 
 // Recording: one snapshot every teachSnapshotMs. All the segments together
 // can hold teachMaxSnapshots (1500 x 20 ms = 30 seconds), in at most
-// teachMaxSegments pieces.
+// teachMaxSegments pieces. Each snapshot takes 10 bytes of the brain's
+// memory (6 for the wheels and heading, 4 for the two distance sensors).
 const int teachSnapshotMs = 20;
 const int teachMaxSnapshots = 1500;
 const int teachMaxSegments = 6;

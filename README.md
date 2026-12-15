@@ -292,6 +292,17 @@ If nothing appears: close VEXcode IQ and any other program that might be holding
 3. Check the last line: it says how many segments and snapshots there should be.
 4. Copy the block and keep it (paste it into a chat with Claude, or a text file). Putting saved recordings into the program and playing them from a Semi-Auto button is the next step and isn't built yet.
 
+**The distance sensors are recorded too.** Next to every snapshot the robot saves what `Frontdis` and `Backdis` read at that moment. After each segment's code the printout adds comment lines:
+
+```
+// segment 1 ended with: heading -36.5, front 212 mm, back 9999 mm
+// segment 1 sensors: front/back (mm) at each snapshot, 9999 = nothing in view
+//    0: 9999/31, 9999/33, 9999/38, ...
+//    8: 9999/74, 640/81, 612/90, ...
+```
+
+The number at the start of each line is the snapshot it begins at (8 to a line, 20 ms apart). The "ended with" line is what the sensors read where the drive stopped: useful for checking later that the robot is in the same place. They are comments, so the code above them can still be pasted into the project as it is. Replay does not use them.
+
 ### Automation Mode (the original competition code)
 
 **Driving**

@@ -15,6 +15,11 @@
 //
 //   | segment 1 | segment 2 | segment 3 |   free   |
 //
+// Next to every snapshot the recorder also saves what the two distance
+// sensors read at that moment (sensorReadings, same numbering). Replay
+// doesn't use them: they are printed so we can see what the sensors saw
+// along the drive and at the place it ended.
+//
 // Only the recorder loop writes snapshots and finishes segments. The buttons
 // just ask it to (armed / stopRequested), so the two never trip over each
 // other.
@@ -26,6 +31,13 @@ namespace teach {
 namespace {
 // Every segment's snapshots, one segment after another.
 Snapshot snapshots[tuning::teachMaxSnapshots];
+// What the distance sensors read when each snapshot was taken (mm).
+// sensorReadings[i] goes with snapshots[i]. 9999 = nothing in view.
+struct SensorReading {
+  int16_t front; // frontDistance, faces the Load Zone
+  int16_t back;  // backDistance, faces the bar
+};
+SensorReading sensorReadings[tuning::teachMaxSnapshots];
 // segmentStart[k] is where segment k begins. segmentStart[segments] is where
 // the next one will begin (the first free slot).
 int segmentStart[tuning::teachMaxSegments + 1] = {0};
@@ -63,6 +75,12 @@ int16_t toInt16(double value) {
 void lowBeep() { Brain.playNote(3, 1, 300); }  // "no" / thrown away
 void highBeep() { Brain.playNote(6, 5, 150); } // "ok"
 
+// Save what the distance sensors read now, to go with snapshot `index`.
+void saveSensors(int index) {
+  sensorReadings[index].front = toInt16(frontDistance.objectDistance(mm));
+  sensorReadings[index].back = toInt16(backDistance.objectDistance(mm));
+}
+
 // Save one snapshot of where the robot is now.
 void takeSnapshot() {
   Snapshot &s = snapshots[writeIndex];
@@ -70,6 +88,7 @@ void takeSnapshot() {
   s.right = toInt16(rightDrive.position(degrees));
   s.heading =
       toInt16((BrainInertial.rotation(degrees) - headingAtStart) * 10);
+  saveSensors(writeIndex);
   writeIndex++;
 }
 
@@ -126,6 +145,7 @@ int recorderTask() {
           fabs(rightDrive.position(degrees)) >= tuning::teachMoveThreshold) {
         Snapshot zero = {0, 0, 0};
         snapshots[writeIndex] = zero;
+        saveSensors(writeIndex);
         writeIndex++;
         takeSnapshot();
         currentState = State::Recording;
@@ -279,6 +299,28 @@ void printWhenTouched() {
            r.count);
     fflush(stdout);
     wait(tuning::teachPrintLineDelayMs, msec);
+
+    // What the distance sensors saw, as comments, so the lines above can
+    // still be pasted into the project as they are.
+    const SensorReading *sensors = sensorReadings + segmentStart[k];
+    printf("// segment %d ended with: heading %.1f, front %d mm, back %d mm\n",
+           k + 1, recordedTurn(r), sensors[r.count - 1].front,
+           sensors[r.count - 1].back);
+    printf("// segment %d sensors: front/back (mm) at each snapshot, "
+           "9999 = nothing in view\n",
+           k + 1);
+    for (int i = 0; i < r.count; i++) {
+      bool endOfLine = (i % 8 == 7) || (i == r.count - 1);
+      if (i % 8 == 0) {
+        printf("// %4d:", i);
+      }
+      printf(" %d/%d%s", sensors[i].front, sensors[i].back,
+             endOfLine ? "\n" : ",");
+      if (endOfLine) {
+        fflush(stdout);
+        wait(tuning::teachPrintLineDelayMs, msec);
+      }
+    }
   }
   printf("// ---- to here: %d segments, %d snapshots ----\n", segments,
          segmentStart[segments]);
