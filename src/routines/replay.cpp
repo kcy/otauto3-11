@@ -15,6 +15,13 @@
 // Distance comes from the wheels and direction from the inertial sensor,
 // because the sensor still reads true when a wheel slips in a turn.
 //
+// The conveyor and the arm: whenever the conveyor was switched (on, off or
+// reverse) during the recording, replay switches it at the same point. Only
+// the switches are repeated, so whatever the conveyor is doing when the
+// replay starts carries on until the recording switched it. Arm commands
+// (R Up, R Down) are given again at the point they were given, and run in
+// the background so the robot keeps driving while the arm moves.
+//
 // The corrections are the "P" of a PID: correction = error x strength
 // (tuning::replayDistanceKp and tuning::replayHeadingKp).
 //
@@ -90,6 +97,8 @@ Result replayFromHeading(const Recording &recording, double rate,
   const double perSnapshotToRpm = (1000.0 / tuning::teachSnapshotMs) / 6.0;
 
   double playhead = 0; // where we are in the recording, in snapshots
+  int checkedTo = 0; // snapshots up to here have been checked for a
+                     // conveyor switch or an arm command
   int settleLeft = tuning::replaySettleMs / tuning::teachSnapshotMs;
   double distanceError = 0;
   double headingError = 0;
@@ -116,13 +125,39 @@ Result replayFromHeading(const Recording &recording, double rate,
     const Snapshot &after = snapshots[i + 1];
     bool atTheEnd = playhead >= last;
 
+    // 0. The conveyor and the arm: did the driver switch the conveyor or
+    //    give an arm command between the last snapshot we checked and here?
+    //    Then do the same now.
+    int reached = atTheEnd ? last : (int)playhead;
+    while (checkedTo < reached) {
+      checkedTo++;
+      const Snapshot &s = snapshots[checkedTo];
+      if (s.conveyor != snapshots[checkedTo - 1].conveyor) {
+        intake::setState(s.conveyor);
+      }
+      if (s.arm != arm::noCommand) {
+        arm::startCommand(s.arm);
+      }
+    }
+
     // 1. The plan: how fast each wheel was turning here (0 once we are at
-    //    the end and just settling)
+    //    the end and just settling).
+    //    The motors only report a new position about every 40 ms, so in the
+    //    recording a wheel often seems to stop for one snapshot and then
+    //    jump twice as far. Speed from one snapshot to the next would then
+    //    go stop, fast, stop, fast, and the robot would jerk. So we measure
+    //    the speed over 3 snapshots (from one before to one after), which
+    //    smooths that out.
     double plannedLeft = 0;
     double plannedRight = 0;
     if (!atTheEnd) {
-      plannedLeft = (after.left - before.left) * perSnapshotToRpm * rate;
-      plannedRight = (after.right - before.right) * perSnapshotToRpm * rate;
+      int from = i > 0 ? i - 1 : 0;
+      int to = i + 2 <= last ? i + 2 : last;
+      int steps = to - from;
+      plannedLeft = (snapshots[to].left - snapshots[from].left) / (double)steps *
+                    perSnapshotToRpm * rate;
+      plannedRight = (snapshots[to].right - snapshots[from].right) /
+                     (double)steps * perSnapshotToRpm * rate;
     }
     double plannedForward = (plannedLeft + plannedRight) / 2;
     double plannedTurn = (plannedLeft - plannedRight) / 2;

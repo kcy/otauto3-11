@@ -7,6 +7,49 @@
 
 namespace arm {
 
+namespace {
+// The last arm command given (see arm.h), until Teach Mode takes it
+int newCommand = noCommand;
+// A command for the background loop to run (replay), 0 = none waiting
+int queuedCommand = noCommand;
+
+// Run one command and wait until it is done
+void run(int command) {
+  if (command == raiseCommand) {
+    raiseToL4AndHold();
+  } else if (command == lowerCommand) {
+    lower();
+  } else if (command == firingHeightCommand) {
+    startMovingToFiringHeight();
+  }
+}
+
+// The background loop for startCommand(): runs the waiting command, one at a
+// time, like the arm buttons do. Started the first time it is needed.
+int commandLoop() {
+  while (true) {
+    if (queuedCommand != noCommand) {
+      int command = queuedCommand;
+      queuedCommand = noCommand;
+      run(command);
+    }
+    wait(10, msec);
+  }
+  return 0;
+}
+} // namespace
+
+int takeNewCommand() {
+  int command = newCommand;
+  newCommand = noCommand;
+  return command;
+}
+
+void startCommand(int command) {
+  static vex::task loop(commandLoop); // started the first time we get here
+  queuedCommand = command;
+}
+
 void raiseToL4() {
   armMotor.spin(forward, 100, percent);
   // First wait until it is well on its way up...
@@ -27,11 +70,13 @@ void raiseToL4() {
 }
 
 void raiseToL4AndHold() {
+  newCommand = raiseCommand;
   raiseToL4();
   armMotor.stop(hold);
 }
 
 void lower() {
+  newCommand = lowerCommand;
   armMotor.spin(forward, -100, percent);
   wait(400, msec); // give it time to start moving before checking its speed
   uint32_t start = timer::system();
@@ -43,6 +88,7 @@ void lower() {
 }
 
 void startMovingToFiringHeight() {
+  newCommand = firingHeightCommand;
   armMotor.setVelocity(100, percent);
   armMotor.spinToPosition(tuning::armFiringHeight, degrees, false);
 }

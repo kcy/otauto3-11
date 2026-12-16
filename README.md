@@ -238,7 +238,7 @@ There is no fire button in Teach Mode. R3 (click the right joystick) still cocks
 
 A recording saves, 50 times a second, where each wheel is and which way the robot points. It records **the wheels only**: not the arm, the conveyor or the catapult.
 
-Memory holds up to 6 segments and 30 seconds in total. They are lost when the program stops.
+Memory holds up to 10 segments and 30 seconds in total. They are lost when the program stops.
 
 **Segments join up.** When a segment ends, the robot is standing where the next one should start. Tap E Up again from there and drive the next piece. As long as the robot isn't moved in between, the segments make one path, and **F Down hold** replays them all from the first start.
 
@@ -253,7 +253,7 @@ Replay does not copy the joystick. At every step it compares where the robot **i
 | Line | Meaning |
 |---|---|
 | `TEACH Ready` / `Drive to rec` / `REC 3.2s` / `Replaying` / `Printing` | What the recorder is doing |
-| `Segments 2 of 6` | How many segments are in memory |
+| `Segments 2 of 10` | How many segments are in memory |
 | `Used 12s last 3.2s` | Total recorded, and the length of the last segment |
 | `Replay 3 done` | Replay number and how it ended (`done`, `cancelled`, `BLOCKED`) |
 | `Dist max12 end3` | Biggest distance error on the way and at the end, in degrees of wheel turn (22.5 = 1 in) |
@@ -289,8 +289,15 @@ If nothing appears: close VEXcode IQ and any other program that might be holding
 
 1. Without stopping the program, connect the computer (see [Building and downloading](#building-and-downloading)) and open the VEX terminal in VS Code.
 2. Tap the **Touch LED**. The LED turns purple and the segments print as code between `// ---- copy from here ----` and `// ---- to here ----`.
-3. Check the last line: it says how many segments and snapshots there should be.
+3. Check the last line: it says how many segments and snapshots there should be. Each data line ends with `// 0`, `// 5`, `// 10`...; a skipped number means a line was lost, so print again.
 4. Copy the block and keep it (paste it into a chat with Claude, or a text file). Putting saved recordings into the program and playing them from a Semi-Auto button is the next step and isn't built yet.
+
+**The conveyor and the arm are recorded too.** Each snapshot is `{left, right, heading, conveyor, arm}`.
+
+- **Conveyor** (fourth number): `1` = on (L Up), `-1` = reverse (L Down), `0` = off. When a replay reaches a point where the conveyor was switched, it switches it the same way. Only the switches are repeated: whatever the conveyor is doing when a replay starts carries on until the recording switches it.
+- **Arm** (fifth number): `0` most of the time; `1` where R Up was pressed (raise to L4), `2` for R Down tap (lower), `3` for R Down hold (firing height). Replay gives the same command at that point, and the arm does its usual move in the background while the robot keeps driving. Commands run one after another, like button presses.
+
+Recordings printed before these were added have three or four numbers; the missing ones count as 0.
 
 **The distance sensors are recorded too.** Next to every snapshot the robot saves what `Frontdis` and `Backdis` read at that moment. After each segment's code the printout adds comment lines:
 
@@ -301,7 +308,7 @@ If nothing appears: close VEXcode IQ and any other program that might be holding
 //    8: 9999/74, 640/81, 612/90, ...
 ```
 
-The number at the start of each line is the snapshot it begins at (8 to a line, 20 ms apart). The "ended with" line is what the sensors read where the drive stopped: useful for checking later that the robot is in the same place. They are comments, so the code above them can still be pasted into the project as it is. Replay does not use them.
+Each data line of the recording ends with `// 0`, `// 5`, `// 10`...: the number of its first snapshot. If a number is skipped or a line looks broken, a line was lost on the way to the computer: print again before pasting. In the sensor lines, the number at the start of each line is the snapshot it begins at (8 to a line, 20 ms apart). The "ended with" line is what the sensors read where the drive stopped: useful for checking later that the robot is in the same place. They are comments, so the code above them can still be pasted into the project as it is. Replay does not use them.
 
 ### Automation Mode (the original competition code)
 

@@ -15,6 +15,12 @@ struct Snapshot {
   int16_t left;    // left wheel position (degrees the wheel motor has turned)
   int16_t right;   // right wheel position (degrees)
   int16_t heading; // heading change (tenths of a degree: 905 = 90.5 degrees)
+  int8_t conveyor; // the conveyor: 1 = on (pulling in), -1 = reverse, 0 = off
+  int8_t arm;      // an arm command given at this moment: 0 = none,
+                   // 1 = raise to L4 (R Up), 2 = lower (R Down tap),
+                   // 3 = to the firing height (R Down hold)
+  // Older recordings have only three or four numbers; the missing ones
+  // count as 0.
 };
 
 // One recorded drive: a list of snapshots and how many there are.

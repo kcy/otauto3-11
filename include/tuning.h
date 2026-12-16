@@ -286,11 +286,12 @@ const double motorDegreesPerInch = 22.5;
 
 // Recording: one snapshot every teachSnapshotMs. All the segments together
 // can hold teachMaxSnapshots (1500 x 20 ms = 30 seconds), in at most
-// teachMaxSegments pieces. Each snapshot takes 10 bytes of the brain's
-// memory (6 for the wheels and heading, 4 for the two distance sensors).
+// teachMaxSegments pieces. Each snapshot takes 12 bytes of the brain's
+// memory (8 for the wheels, heading, conveyor and arm, 4 for the two
+// distance sensors).
 const int teachSnapshotMs = 20;
 const int teachMaxSnapshots = 1500;
-const int teachMaxSegments = 6;
+const int teachMaxSegments = 10; // (was 6; the L4 plan has 8 moves)
 
 // A recording starts when a wheel has turned this far (degrees), and the
 // part at the end where nothing moved more than this is cut off. That keeps
@@ -320,7 +321,7 @@ const double teachReplayRate = 1.0;
 
 // Printing a recording: pause this long (ms) after each line so the computer
 // keeps up. If lines go missing from the printout, make it bigger.
-const int teachPrintLineDelayMs = 20;
+const int teachPrintLineDelayMs = 60; // (was 20: lines were lost on 15 Dec)
 
 // ---------------------------------------------------------------------------
 // Automation Mode (the original competition code)

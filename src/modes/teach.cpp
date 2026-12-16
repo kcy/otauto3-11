@@ -88,6 +88,8 @@ void takeSnapshot() {
   s.right = toInt16(rightDrive.position(degrees));
   s.heading =
       toInt16((BrainInertial.rotation(degrees) - headingAtStart) * 10);
+  s.conveyor = intake::state();
+  s.arm = arm::takeNewCommand();
   saveSensors(writeIndex);
   writeIndex++;
 }
@@ -143,7 +145,7 @@ int recorderTask() {
       // snapshot at the start (all zeros), then where the robot is now.
       if (fabs(leftDrive.position(degrees)) >= tuning::teachMoveThreshold ||
           fabs(rightDrive.position(degrees)) >= tuning::teachMoveThreshold) {
-        Snapshot zero = {0, 0, 0};
+        Snapshot zero = {0, 0, 0, (int8_t)intake::state(), 0};
         snapshots[writeIndex] = zero;
         saveSensors(writeIndex);
         writeIndex++;
@@ -196,6 +198,7 @@ void startOrStopRecording() {
   leftDrive.setPosition(0, degrees);
   rightDrive.setPosition(0, degrees);
   headingAtStart = BrainInertial.rotation(degrees);
+  arm::takeNewCommand(); // forget arm commands from before this recording
   writeIndex = segmentStart[segments];
   stopRequested = false;
   touchLED.setColor(orange);
@@ -287,8 +290,13 @@ void printWhenTouched() {
     for (int i = 0; i < r.count; i++) {
       const Snapshot &s = r.snapshots[i];
       bool endOfLine = (i % 5 == 4) || (i == r.count - 1);
-      printf("%s{%d, %d, %d},%s", (i % 5 == 0) ? "  " : " ", s.left, s.right,
-             s.heading, endOfLine ? "\n" : "");
+      printf("%s{%d, %d, %d, %d, %d},", (i % 5 == 0) ? "  " : " ", s.left,
+             s.right, s.heading, s.conveyor, s.arm);
+      if (endOfLine) {
+        // The number of the line's first snapshot, as a comment: they go up
+        // by 5, so a line lost on the way to the computer is easy to spot.
+        printf(" // %d\n", i - i % 5);
+      }
       if (endOfLine) {
         fflush(stdout);
         wait(tuning::teachPrintLineDelayMs, msec);
@@ -324,6 +332,9 @@ void printWhenTouched() {
   }
   printf("// ---- to here: %d segments, %d snapshots ----\n", segments,
          segmentStart[segments]);
+  printf("// Check: each data line ends with // and a number that goes up by "
+         "5. A skipped or broken number means that line was lost: print "
+         "again.\n");
   fflush(stdout);
 
   highBeep();
