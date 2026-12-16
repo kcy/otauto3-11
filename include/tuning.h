@@ -95,7 +95,9 @@ const int cockStillMs = 250;
 const int cockTimeoutMs = 4000;
 
 // HOW FAR TO COCK: two ways to choose from. Every way of cocking uses the
-// one picked here (F Down, R3, E Up, the trips, startup).
+// one picked here (F Down, R3, E Up, the trips) except startup, which always
+// cocks full so the arm can settle into its starting spot. That makes the
+// first shot after startup a full-power shot.
 //
 //   true  = STRETCH (the new way): count from where the rubber bands start
 //           stretching, set by cockStretchPercent below.

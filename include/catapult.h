@@ -33,7 +33,11 @@ void fireIfArmClear();
 // tuning::cockTimeoutMs at most).
 void cock();
 
-// The same, for startup homing (reported as "startup" in the cock log).
+// For startup homing (reported as "startup" in the cock log). This one always
+// cocks FULL (to the end stop), whatever cockPercent or cockStretchPercent
+// say, because the arm can only settle into its starting spot when the
+// catapult is all the way back. So the first shot after startup is a full-
+// power shot.
 void cockAtStartup();
 
 // Fire by spinning backward for `releaseMs`, then START pulling back and

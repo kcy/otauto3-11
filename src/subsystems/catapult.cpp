@@ -227,7 +227,8 @@ int cockWatcher() {
 }
 
 // Start pulling back. The background loop stops the motors when it's cocked.
-void startCocking(const char *source) {
+// full = true: ignore the percent settings and pull to the end stop (100%).
+void startCocking(const char *source, bool full = false) {
   static vex::task watcher(cockWatcher); // started the first time we get here
   cockSource = source;
   profileCount = 0;
@@ -240,17 +241,21 @@ void startCocking(const char *source) {
   cockingStarted = timer::system();
   lastMovedTime = cockingStarted;
 
+  // How far to cock, in percent (100 = all the way to the end stop)
+  int travelPercent = full ? 100 : tuning::cockPercent;
+  int stretchPercent = full ? 100 : tuning::cockStretchPercent;
+  if (travelPercent < 0) travelPercent = 0;
+  if (stretchPercent < 0) stretchPercent = 0;
+
   // TRAVEL target (0 = all the way to the end stop)
   targetTravel = 0;
-  if (tuning::cockPercent < 100) {
-    int pct = tuning::cockPercent < 0 ? 0 : tuning::cockPercent;
-    targetTravel = tuning::fullCockDegrees * pct / 100.0 - travelSinceRelease;
+  if (travelPercent < 100) {
+    targetTravel = tuning::fullCockDegrees * travelPercent / 100.0 - travelSinceRelease;
   }
   // STRETCH target (0 = all the way to the end stop)
   targetStretch = 0;
-  if (tuning::cockStretchPercent < 100) {
-    int pct = tuning::cockStretchPercent < 0 ? 0 : tuning::cockStretchPercent;
-    targetStretch = tuning::fullStretchDegrees * pct / 100.0;
+  if (stretchPercent < 100) {
+    targetStretch = tuning::fullStretchDegrees * stretchPercent / 100.0;
   }
 
   // Already cocked that far? (an F Down after a full or partial cock)
@@ -266,7 +271,7 @@ void startCocking(const char *source) {
       loadStartTravel = 0;
       stretchAtStart = stretchSinceRelease;
     }
-  } else if (tuning::cockPercent < 100 && targetTravel <= 0) {
+  } else if (travelPercent < 100 && targetTravel <= 0) {
     finishAndReport("already");
     return;
   }
@@ -314,7 +319,9 @@ void cock() {
 }
 
 void cockAtStartup() {
-  startCocking("startup");
+  // Always full at startup: the arm can only settle into its starting spot
+  // when the catapult is pulled all the way back.
+  startCocking("startup", true);
   finishCocking();
 }
 
