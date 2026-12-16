@@ -7,7 +7,7 @@
 //   | Angle      |  -83.0    |
 //   | Frontdis   |   150     |
 //   | Backdis    |    65     |
-//   | Mode       |  Starter  |   (Semi-Auto: Mode | Semi,
+//   | Mode       |  Starter  |   (Semi-Auto: L4 next | 3 of 9,
 //                                  Automation: Shootdis | 470)
 //
 // In Starter and Semi-Auto, the brain's Right arrow switches to the
@@ -53,9 +53,10 @@ void drawStatus() {
     Brain.Screen.printAt(16, 100, "Shootdis");
     Brain.Screen.printAt(103, 100, "%4d", tuning::runShootDis);
   } else if (currentMode == Mode::SemiAuto) {
-    Brain.Screen.printAt(28, 100, "Mode");
+    // Semi-Auto: the L4 step the next L3 tap will run
+    Brain.Screen.printAt(16, 100, "L4 next");
     Brain.Screen.setPenColor(green);
-    Brain.Screen.printAt(96, 100, "Semi");
+    Brain.Screen.printAt(96, 100, "%d of 9", l4StepToRun());
     Brain.Screen.setPenColor(white);
   } else if (currentMode == Mode::Teach) {
     Brain.Screen.printAt(28, 100, "Mode");

@@ -35,7 +35,7 @@ Two sets of tools keep this simple:
 | [src/subsystems/arm.cpp](src/subsystems/arm.cpp) | Raising and lowering the arm |
 | [src/subsystems/intake.cpp](src/subsystems/intake.cpp) | The intake / conveyor |
 | [src/screen.cpp](src/screen.cpp) | The status screen on the brain |
-| [src/routines/](src/routines/) | Automation pieces (listed in [include/routines.h](include/routines.h)): `bar_shot.cpp`, `momentum_shot.cpp`, `load_zone.cpp`, and the shot readout in `shot_readout.cpp` |
+| [src/routines/](src/routines/) | Automation pieces (listed in [include/routines.h](include/routines.h)): `bar_shot.cpp`, `momentum_shot.cpp`, `load_zone.cpp`, the L4 sequence in `l4_placement.cpp` (its recordings in `l4_paths.cpp`), and the shot readout in `shot_readout.cpp` |
 | [src/modes/mode_menu.cpp](src/modes/mode_menu.cpp) | The startup menu where you pick a mode |
 | [src/automation.cpp](src/automation.cpp) | Routine tools: `Result`, `waitUntil`, `DriveTakeover`, `cancelRequested` |
 | [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp) | Starter, Semi-Auto and Teach button maps |
@@ -91,7 +91,7 @@ The rules every routine follows:
 
 **3. Put its numbers in** [include/tuning.h](include/tuning.h) (the `200` and `3000` above), with units and how to tune them.
 
-**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. `onPress` only accepts routines with no inputs; a routine that takes settings needs a small no-input routine that calls it (see `momentumTrip()`). Free inputs in Semi-Auto: the right joystick (Axis B / Axis D) and the Touch LED (L3 runs the momentum trip, for comparison; it can be reused).
+**4. Give it a Semi-Auto button** in `semiAutoButtons()` in [src/modes/driver_modes.cpp](src/modes/driver_modes.cpp): `onPress(Controller.ButtonL3, myRoutine);`. `onPress` only accepts routines with no inputs; a routine that takes settings needs a small no-input routine that calls it (see `momentumTrip()`). Free inputs in Semi-Auto: the right joystick (Axis B / Axis D) and the Touch LED (L3 runs the L4 sequence).
 
 **5. Build, test on the robot, commit.** Test cancelling it too.
 
@@ -108,6 +108,28 @@ The plan is to build these as routines, each tested on its own Semi-Auto button 
 | `collectAndScoreYellow()` | Chain the routines above for each yellow |
 
 `goToL4()` hides *how* the robot finds the position, so the distance-sensor version can be swapped for a vision version later without changing the routines that use it.
+
+### L4 placement, step by step (Semi-Auto L3)
+
+The first version follows [notebook/l4-placement-plan-2026-12-15.md](notebook/l4-placement-plan-2026-12-15.md): place Y0, Y1 and Y2 on L4, one step per press of **L3** (click the left joystick). The drives are Teach Mode recordings, so the sequence grows as each one is taught. **Not yet tested on the robot.**
+
+| Step | What it does | Recording it plays |
+|---|---|---|
+| 1 | Start box → Y0 drop spot. Replays the recording (`l4Y0ByMoves = true` in `tuning.h` drives it as moves instead, once their numbers match this route) | `startToY0Drop` (taught 15 Dec, second try) |
+| 2 | Drop Y0: conveyor off, arm to the top, pause, arm down | |
+| 3 | To the Y1 approach point, conveyor on, in to Y1 | `y0DropToY1Approach`, `y1ApproachToY1` |
+| 4 | Y1 → Y1 drop spot | `y1ToY1Drop` |
+| 5 | Drop Y1 | |
+| 6 | To the Y2 approach point, conveyor on, in to Y2 | `y1DropToY2Approach`, `y2ApproachToY2` |
+| 7 | Y2 → Y2 drop spot | `y2ToY2Drop` |
+| 8 | Drop Y2, arm to the firing height | |
+| 9 | Y2 drop spot → Load Zone | `y2DropToLoadZone` |
+
+- **L3 tap** runs the next step. If it finishes, the brain beeps high and moves on; if it's cancelled, blocked or not taught yet, it stays on that step. **L3 hold 1 s** goes back to step 1.
+- The status screen's bottom row shows the next step (`L4 next | 3 of 9`). The terminal prints `l4,step,3,done` (or `cancelled`, `blocked`, `not ready`) after each one, and `l4: y1ToY1Drop is not taught yet` for a missing recording.
+- Each step starts where the one before it really ended, so run them in order without moving the robot in between.
+
+**Adding a recording:** teach it in Teach Mode, print it with the Touch LED, and paste it into [src/routines/l4_paths.cpp](src/routines/l4_paths.cpp) in place of that path's empty line. Then rename `segment1` to the path's name (instructions at the top of that file), download, and try the step. The code for the steps is in [src/routines/l4_placement.cpp](src/routines/l4_placement.cpp); the pause at the top of the arm is `l4DropPauseMs` in `tuning.h`.
 
 ## Building and downloading
 
@@ -176,7 +198,7 @@ The same controls as Starter Mode, except:
 
 - **E Up fires the catapult in place** (no driving), then re-cocks it. The arm must be above 200° or the brain beeps.
 - **Only E Down** (hold 0.5 s) stops everything; E Up no longer does.
-- **L3 (click the left joystick) runs one momentum trip**: the earlier shot, fired while still moving. It is there to compare with the bar trip.
+- **L3 (click the left joystick) runs the L4 placement sequence, one step per tap** (hold 1 s = back to step 1). See [L4 placement, step by step](#l4-placement-step-by-step-semi-auto-l3).
 - **F Up runs one bar trip** ([src/routines/bar_shot.cpp](src/routines/bar_shot.cpp)): a bar shot, then the drive back to the Load Zone.
 
    1. **Fast:** reverses toward the bar until the back distance sensor reads `barSlowDownDis` (200 mm).
@@ -191,7 +213,7 @@ The same controls as Starter Mode, except:
 
 Line the robot up along the wall before pressing F Up: the drive uses slightly uneven left/right speeds to stay pressed against the wall. The arm must be above 200°, or the brain beeps. The arm buttons pause during a trip, so the arm can't be lowered into the catapult's path mid-shot. Push the left joystick hard forward or back during a trip to cancel it and take back control.
 
-**The momentum shot** (the earlier F Up: reverse and fire while still moving, at 470 mm from the bar) is still in the code as `momentumShot()` / `momentumTrip()` in [src/routines/momentum_shot.cpp](src/routines/momentum_shot.cpp), and is on **L3** (click the left joystick) in Semi-Auto so the two can be compared. The shot readout says which kind each shot was. Its settings are a named preset in `tuning.h` (`momentumL3`); the old `fireDistances` list is commented out there.
+**The momentum shot** (the earlier F Up: reverse and fire while still moving, at 470 mm from the bar) is still in the code as `momentumShot()` / `momentumTrip()` in [src/routines/momentum_shot.cpp](src/routines/momentum_shot.cpp), and was on **L3** in Semi-Auto so the two could be compared. L3 now runs the L4 sequence; to put the momentum trip back, see the comment in `semiAutoButtons()`. The shot readout says which kind each shot was. Its settings are a named preset in `tuning.h` (`momentumL3`); the old `fireDistances` list is commented out there.
 
 ### Shot readout (finding out why shots land differently)
 
@@ -290,7 +312,7 @@ If nothing appears: close VEXcode IQ and any other program that might be holding
 1. Without stopping the program, connect the computer (see [Building and downloading](#building-and-downloading)) and open the VEX terminal in VS Code.
 2. Tap the **Touch LED**. The LED turns purple and the segments print as code between `// ---- copy from here ----` and `// ---- to here ----`.
 3. Check the last line: it says how many segments and snapshots there should be. Each data line ends with `// 0`, `// 5`, `// 10`...; a skipped number means a line was lost, so print again.
-4. Copy the block and keep it (paste it into a chat with Claude, or a text file). Putting saved recordings into the program and playing them from a Semi-Auto button is the next step and isn't built yet.
+4. Copy the block and keep it (paste it into a chat with Claude, or a text file). To play a recording from Semi-Auto, paste it into the L4 sequence: see [L4 placement, step by step](#l4-placement-step-by-step-semi-auto-l3).
 
 **The conveyor and the arm are recorded too.** Each snapshot is `{left, right, heading, conveyor, arm}`.
 
@@ -356,7 +378,7 @@ The most common ones:
 | `barReverseLeft/Right`, `barSlowLeft/Right`, `barPressLeft/Right` | −86/−100, −35/−40, −20/−20 | Bar shot speeds: fast, slow, and the light press. The left/right difference holds the robot against the wall | Change the difference if the robot drifts off the wall |
 | `loadZoneDis` | 182 mm | Where `returnToLoadZone()` stops in the Load Zone | Park the robot where it should stop and read `Frontdis` |
 | `shuttleForwardLeft/Right` | 84/100 | Speeds on the way back to the Load Zone | Change the difference if the robot drifts off the wall |
-| `momentumL3` | 470 mm, −86/−100 | Momentum shot preset (Semi-Auto L3): fire distance and reverse speeds | |
+| `momentumL3` | 470 mm, −86/−100 | Momentum shot preset (no longer on a button): fire distance and reverse speeds | |
 | `shotBrakeLeft/Right`, `shuttleReleaseMs`, `shotPivotLeft/Right`, `shotPivotMs` | −40/−100, 180 ms, −10/100, 330 ms | The momentum shot's move at the moment of firing (copied from the original long-range shot) | Change one at a time and watch where the bag lands |
 | `turnScale` | 0.6 | How sharply the joystick turns the robot | |
 | `replayDistanceKp`, `replayHeadingKp` | 1.0, 2.0 | Teach Mode replay: how hard it corrects distance and heading errors | Bigger if the robot drifts off the recorded path; smaller if it wobbles |

@@ -324,6 +324,51 @@ const double teachReplayRate = 1.0;
 const int teachPrintLineDelayMs = 60; // (was 20: lines were lost on 15 Dec)
 
 // ---------------------------------------------------------------------------
+// L4 placement (Semi-Auto L3, src/routines/l4_placement.cpp)
+// ---------------------------------------------------------------------------
+// NOT YET TESTED ON THE ROBOT: a starting value.
+
+// After the arm reaches the top, wait this long (ms) for the bag to slide
+// onto L4 before the arm moves again. If the bag comes back down with the
+// arm, make it bigger.
+const int l4DropPauseMs = 500;
+
+// Step 1 (start box -> Y0 drop spot) as moves instead of the recording:
+//   1. straight out of the start box for l4Y0Leg1Inches
+//   2. turn to l4Y0TurnDegrees (from the heading in the start box;
+//      negative = left)
+//   3. straight on for l4Y0Leg2Inches
+//   4. turn to l4Y0FinalDegrees
+// The numbers come from the FIRST recording taught on 15 Dec 2026 (4.7 s,
+// ended at -38.7 degrees). The second recording (the one kept in
+// startToY0Drop) takes a different route and ends at -28.1, so for now step 1
+// replays that recording: false. true = drive these moves instead (their
+// numbers need updating to the new route first).
+const bool l4Y0ByMoves = false;
+const double l4Y0Leg1Inches = 6.5; // leg 1 (recorded: 6.5 in)
+const int l4Y0TurnDegrees = -45;   // the turn (recorded: about -46)
+const double l4Y0Leg2Inches = 8.3; // leg 2 (recorded: 8.3 in)
+const int l4Y0FinalDegrees = -39;  // where it ends up pointing (recorded: -38.7)
+
+// Should the sensors end the legs? On 15 Dec they didn't read the same way
+// twice from these spots (the back sensor never reached 324 mm on 5 runs,
+// and the robot drove on into the bags), so for now the wheels measure the
+// legs and the sensors are only printed. true = a leg may stop up to
+// l4SensorWindowInches early when its sensor reaches l4Y0FrontMm (leg 1) or
+// l4Y0BackMm (leg 2).
+const bool l4Y0StopOnSensors = false;
+const double l4SensorWindowInches = 1.5;
+const int l4Y0FrontMm = 235; // leg 1 (recorded: 415 -> 235 mm)
+const int l4Y0BackMm = 324;  // leg 2 (recorded: 106 -> 324 mm)
+
+// Driving speed for the two straight legs (percent). Faster stops later
+// (it coasts past the sensor reading), so raise it in small steps.
+const int l4MoveSpeed = 40;
+// Give up on a straight leg after this long (ms): something is in the way,
+// or the sensor isn't seeing what it should.
+const int l4LegTimeoutMs = 3000;
+
+// ---------------------------------------------------------------------------
 // Automation Mode (the original competition code)
 // ---------------------------------------------------------------------------
 

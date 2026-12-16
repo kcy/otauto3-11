@@ -34,6 +34,7 @@
 
 #include "automation.h"
 #include "recording.h"
+#include "l4_paths.h"
 
 #include "routines.h"
 

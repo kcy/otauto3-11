@@ -50,6 +50,22 @@ Result barTrip();
 Result momentumTrip();
 
 // ---------------------------------------------------------------------------
+// L4 placement (src/routines/l4_placement.cpp): placing Y0, Y1 and Y2 on L4,
+// one step per button press. The drives are Teach Mode recordings
+// (include/l4_paths.h). Semi-Auto L3: tap = next step, hold = back to step 1.
+// ---------------------------------------------------------------------------
+
+// Run the next step of the L4 sequence. If it finishes, the count moves on;
+// if not (cancelled, blocked, or its path isn't taught yet), it stays.
+void l4NextStep();
+
+// Go back to step 1 (put the robot in the start box first).
+void l4BackToStep1();
+
+// The step the next L3 tap will run (1 to 9).
+int l4StepToRun();
+
+// ---------------------------------------------------------------------------
 // The shot readout (src/routines/shot_readout.cpp): what the robot measured
 // at the moment of its last shot. Shown on the brain screen's "Last shot"
 // page, and printed to the VEX terminal in VS Code as one line per shot.

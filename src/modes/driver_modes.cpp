@@ -47,9 +47,12 @@ void starterButtons() {
 void semiAutoButtons() {
   sharedButtons();
   onPress(Controller.ButtonFUp, barTrip); // routine: bar shot, then back to the Load Zone
-  // The old momentum shot, to compare with the bar shot (L3 = click the left
-  // joystick). To take it off the button, put // at the start of the line.
-  onPress(Controller.ButtonL3, momentumTrip);
+  // L3 (click the left joystick): the L4 placement sequence, one step at a
+  // time. Tap = run the next step; hold 1 s = back to step 1.
+  tapOrHold(Controller.ButtonL3, 1000, l4NextStep, l4BackToStep1);
+  // The old momentum shot used to be on L3, to compare with the bar shot.
+  // To put it back, delete the line above and remove the // below.
+  // onPress(Controller.ButtonL3, momentumTrip);
   onPress(Controller.ButtonEUp, catapult::fireIfArmClear);
   onHold(Controller.ButtonEDown, 500, stopEverything);
 }
