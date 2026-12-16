@@ -28,3 +28,10 @@ all: $(BUILD)/$(PROJECT).bin
 
 # include build rules
 include vex/mkrules.mk
+
+# Always recompile main.cpp and mode_menu.cpp, so the build time they show at
+# startup (__DATE__ and __TIME__) is the time of THIS build, even when only
+# other files changed.
+$(BUILD)/src/main.o $(BUILD)/src/modes/mode_menu.o: FORCE
+.PHONY: FORCE
+FORCE:

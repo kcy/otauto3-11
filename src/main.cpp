@@ -89,12 +89,16 @@ int main() {
   Brain.playNote(6, 5, 300);
 
   // Say hello on the VEX terminal, so you can check that printing from the
-  // brain reaches the computer (see "Checking the VEX terminal" in README.md)
-  printf("86000A v3 started: %s mode\n",
+  // brain reaches the computer (see "Checking the VEX terminal" in README.md).
+  // "built" is the date and time the computer compiled this program
+  // (__DATE__ and __TIME__ are filled in by the compiler). If it isn't the
+  // time you just pressed Download, the brain is running an older program.
+  printf("86000A v3 started: %s mode (built %s %s)\n",
          currentMode == Mode::Starter      ? "Starter"
          : currentMode == Mode::SemiAuto   ? "Semi-Auto"
          : currentMode == Mode::Automation ? "Automation"
-                                           : "Teach");
+                                           : "Teach",
+         __DATE__, __TIME__);
   fflush(stdout);
 
   // Start the low battery warning (it runs in the background from now on)

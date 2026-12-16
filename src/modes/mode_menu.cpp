@@ -50,6 +50,11 @@ Mode chooseModeOnScreen() {
     Brain.Screen.setFont(mono15);
     Brain.Screen.setPenColor(orange);
     Brain.Screen.printAt(10, 14, "Pick a mode:");
+    // When this program was built (hours:minutes), to check the download
+    Brain.Screen.setPenColor(white);
+    char builtAt[6] = {0}; // "HH:MM" from "HH:MM:SS"
+    strncpy(builtAt, __TIME__, 5);
+    Brain.Screen.printAt(114, 14, builtAt);
     for (int i = 0; i < 4; i++) {
       Brain.Screen.setPenColor(i == choice ? green : white);
       int y = 31 + 15 * i; // four rows: 31, 46, 61, 76
