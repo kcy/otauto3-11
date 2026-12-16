@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code tour: the arm</title>
+<meta name="claude:search" content="An interactive lesson about the code that runs a VEX IQ robot's lifting arm. The reader raises a cartoon arm to a platform, tunes where and how much it slows near the top, compares hold with brake, and tests the rule that keeps the arm out of the catapult's way, then reads simple Python-style code beside the real C++. It has boxes for predictions and a coach that asks follow-up questions. Also called a code tour or explorable explanation.">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<main>
+<div class="nav"><a data-page="index" href="index.html">← All pages</a><a data-page="bar-shot" href="bar-shot.html">Next: The bar shot →</a></div>
+<div class="kicker">Code tour · page 3 · robot 86000A</div>
+<h1>The arm: getting a bag onto Level 4 gently</h1>
+<p class="lead">You know what the arm has to do: lift a bag, get to the top, and put the bag down without knocking the others off.
+This page is about how the code knows the arm has reached the top, why it slows down on the way, and how it keeps the arm out of the catapult's way.</p>
+<div class="row"><button id="btnClear" class="ghost">Reset this page</button>
+  <span id="clearState" class="saved">Empties the boxes and coach conversations on this page, to start fresh.</span></div>
+<p id="cloudState" class="saved">Your answers are kept in this browser.</p>
+
+<h2><span class="step">1 · See</span>What the arm does</h2>
+<canvas id="armScene" width="1640" height="600"></canvas>
+<div class="row">
+  <button id="btnUp">R Up: raise</button>
+  <button id="btnFiring" class="ghost">Hold R Down: firing height</button>
+  <button id="btnDown" class="ghost">Tap R Down: lower</button>
+  <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span>
+</div>
+<div class="read">
+  <div><span>Arm angle</span><b id="rAngle">0°</b></div>
+  <div><span>Motor power</span><b id="rPower">0%</b></div>
+  <div><span>Motor speed</span><b id="rRpm">0 rpm</b></div>
+  <div><span>Motor when stopped</span><b id="rMode">brake</b></div>
+</div>
+<p>This is a cartoon with one straight arm. Your arm is built differently, but the code only knows one thing about it: the angle of its motor, in degrees, where 0° is all the way down.</p>
+<div class="predict">
+  <p>You built the arm. What does it have to get right for a bag to end up on Level 4 and stay there?</p>
+  <textarea id="q1" data-q="What does the arm have to get right for a bag to stay on Level 4?" data-hint="He knows the mechanism: reaching the right height, tipping or sliding the bag off, not disturbing bags already there, and the robot being in the right place. Ask which of these fails most often and how he can tell which one it was."></textarea>
+</div>
+
+<h2><span class="step">2 · Read</span>How does the code know the arm is at the top?</h2>
+<p>There is no sensor at the top. The code uses a trick you have seen before on the catapult page: when something reaches its end stop, its motor slows down. So the code watches the motor's speed.</p>
+<pre>def raise_to_L4():
+    arm.spin(100)                         <span class="cm"># full power, upward</span>
+    <span class="ta">wait_until(arm.angle() >= 150)</span>        <span class="cm"># well on its way up</span>
+
+    <span class="tb">while arm.speed() > 7:</span>               <span class="cm"># still moving: not at the top yet</span>
+        <span class="tc">if arm.angle() >= 220:</span>
+        <span class="tc">    arm.spin(40)</span>                  <span class="cm"># gentler for the last part</span>
+        wait(0.01)
+
+    <span class="td">arm.hold()</span>                            <span class="cm"># stay up</span></pre>
+<div class="key">
+  <span class="ka">Get going first</span><span class="kb">Keep going until it slows down</span><span class="kc">Slow down near the top</span><span class="kd">Hold</span>
+</div>
+<div class="predict">
+  <p>Predict: why does the code wait until the arm is past 150° before it starts checking whether the arm has slowed down?</p>
+  <textarea id="q2" data-q="Why wait until 150 degrees before checking the speed?" data-hint="At the very start the arm is not moving yet, so its speed is below 7 rpm and the code would think it was already at the top. The catapult code has the same problem and skips its first 300 ms. Ask what could still fool this check after 150 degrees."></textarea>
+</div>
+
+<h2><span class="step">3 · Try</span>Tune the finish</h2>
+<p>Two numbers decide how the arm finishes: the angle where it slows down, and the power it uses after that. Run it and compare your last six runs.</p>
+<canvas id="armTry" width="1640" height="600"></canvas>
+<div class="row">
+  <label class="slider">Slow down once the arm is past <b id="vFrom">220°</b>
+    <input type="range" id="sFrom" min="150" max="300" step="10" value="220"></label>
+  <label class="slider">Power for the last part <b id="vFinish">40%</b>
+    <input type="range" id="sFinish" min="5" max="100" step="5" value="40"></label>
+</div>
+<div class="row"><button id="btnArmTry">Raise it</button> <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span> <span id="armResult" class="result"></span></div>
+<table class="log" id="armLog">
+  <tr><th>Slow down past</th><th>Finish power</th><th>Speed at the top</th><th>Bags pushed</th><th>Time</th></tr>
+</table>
+<div class="model">This is a model. It follows the same steps as the robot's code, but the top of the arm's travel (300°), the arm's speed
+and how far the bags get pushed are made up. The real numbers come from the robot.</div>
+<p>On 15 December the finish power in the robot's code was changed from 100% to 40%.</p>
+<div class="predict">
+  <p>What did you find? Try a very low finish power, like 10%. What happens, and why?</p>
+  <textarea id="q3" data-q="Tuning the finish: what did I find? What happens at very low power, and why?" data-hint="Lower finish power sets the bag down more gently but takes longer. At about 10% the motor turns slower than 7 rpm, so the code decides the arm has reached the top and stops it short. The robot's code notes say not to go below about 15. Ask how he would find the lowest safe value on the real robot."></textarea>
+</div>
+
+<h2><span class="step">4 · See</span>Staying up: hold or brake</h2>
+<p>When a motor stops, the code chooses how it stops. <b>Brake</b> resists being turned. <b>Hold</b> actively pushes back to stay at the same angle.
+The robot's code uses brake when the arm is below 80° and hold above it.</p>
+<canvas id="holdScene" width="1640" height="600"></canvas>
+<div class="row"><span class="pick" id="holdPick">At the top, use:
+  <button data-mode="hold" class="on">hold</button><button data-mode="brake">brake</button></span>
+  <span class="saved">The sinking is made up, to show the idea.</span></div>
+<div class="predict">
+  <p>Why do you think the code uses brake when the arm is low, instead of hold all the time?</p>
+  <textarea id="q4" data-q="Why not use hold all the time?" data-hint="Claude is not sure of the team's reason. Likely: when the arm rests on its bottom stop, holding makes the motor keep working against the stop for nothing, which heats it and uses battery. Ask him what the arm does at the bottom on the real robot, and how he could test whether hold there causes a problem."></textarea>
+</div>
+
+<h2><span class="step">5 · Try</span>The arm and the catapult</h2>
+<p>The catapult swings through the space where the arm rests. So the code checks the arm's angle before every shot.</p>
+<canvas id="clearScene" width="1640" height="600"></canvas>
+<div class="row">
+  <label class="slider">Arm angle <b id="vClear">120°</b>
+    <input type="range" id="sClear" min="0" max="300" step="5" value="120"></label>
+  <button id="btnClearFire">Fire</button>
+</div>
+<div id="clearResult" class="result"></div>
+<p>The limit is 200°. The "firing height" button sends the arm to 270°.</p>
+<div class="predict">
+  <p>The limit is 200°, but the firing height is 270°. Why do you think there is a gap of 70° between them?</p>
+  <textarea id="q5" data-q="The limit is 200 but the firing height is 270. Why the gap?" data-hint="A safety margin. The arm may still be moving, may sink a little, or the angle may be slightly off, and the bar shot checks the arm twice for the same reason. Ask what the cost of a bigger margin would be, and how he would find the true angle where the catapult just misses the arm."></textarea>
+</div>
+
+<h2><span class="step">6 · Read</span>From simple code to the real code</h2>
+<div class="tabs">
+  <button id="tabSimple" class="on">Simple (Python style)</button>
+  <button id="tabReal">Real (C++ on the robot)</button>
+</div>
+<div id="paneSimple">
+<pre>def raise_to_L4():
+    arm.spin(100)
+    <span class="ta">while arm.angle() &lt; 150:</span>
+    <span class="ta">    wait(0.01)</span>
+
+    slowed = False
+    <span class="tb">while arm.speed() > 7:</span>
+        <span class="tc">if not slowed and arm.angle() >= 220:</span>
+        <span class="tc">    arm.spin(40)</span>
+        <span class="tc">    slowed = True</span>
+        wait(0.01)
+    wait(0.1)
+
+def raise_to_L4_and_hold():
+    raise_to_L4()
+    <span class="td">arm.stop(hold)</span>
+
+def arm_is_clear():
+    return arm.angle() > 200</pre>
+</div>
+<div id="paneReal" hidden>
+<p>Copied from <code>src/subsystems/arm.cpp</code> and <code>src/subsystems/catapult.cpp</code>. Lines marked <code>// ...</code> are left out to keep it short.</p>
+<pre>void raiseToL4() {
+  armMotor.spin(forward, 100, percent);
+  <span class="cm">// First wait until it is well on its way up...</span>
+  <span class="ta">while (armMotor.position(degrees) &lt; tuning::armL4Reached) {</span>
+    wait(10, msec);
+  }
+  <span class="cm">// ...then until it slows down at the top. On the way, once it is past
+  // armL4SlowFrom, switch to the gentler armL4SlowSpeed (see tuning.h).</span>
+  bool slowed = false;
+  <span class="tb">while (armMotor.velocity(rpm) &gt; tuning::armL4SettledRpm) {</span>
+    <span class="tc">if (!slowed &amp;&amp; armMotor.position(degrees) &gt;= tuning::armL4SlowFrom) {</span>
+      <span class="tc">armMotor.spin(forward, tuning::armL4SlowSpeed, percent);</span>
+      slowed = true;
+    }
+    wait(10, msec);
+  }
+  wait(100, msec);
+}
+
+void raiseToL4AndHold() {
+  <span class="cm">// ...</span>
+  raiseToL4();
+  <span class="td">armMotor.stop(hold);</span>
+}</pre>
+<pre>bool armIsClear() {
+  return armMotor.position(degrees) &gt; tuning::armClearOfCatapult;
+}
+
+void fireIfArmClear() {
+  if (!armIsClear()) {
+    Brain.playNote(3, 1, 300); <span class="cm">// low beep: "not allowed"</span>
+    return;
+  }
+  fire();
+}</pre>
+</div>
+
+<h3>Same idea, two sets of names</h3>
+<table>
+  <tr><th>Simple</th><th>Real code</th><th>What it is</th></tr>
+  <tr><td><code>arm.angle()</code></td><td><code>armMotor.position(degrees)</code></td><td>How far the arm's motor has turned from the bottom</td></tr>
+  <tr><td><code>arm.speed()</code></td><td><code>armMotor.velocity(rpm)</code></td><td>How fast the motor is turning now</td></tr>
+  <tr><td><code>150</code></td><td><code>tuning::armL4Reached</code></td><td>Past here, start watching for the slow-down at the top</td></tr>
+  <tr><td><code>7</code></td><td><code>tuning::armL4SettledRpm</code></td><td>Slower than this counts as "at the top"</td></tr>
+  <tr><td><code>220</code>, <code>40</code></td><td><code>tuning::armL4SlowFrom</code>, <code>tuning::armL4SlowSpeed</code></td><td>Where the gentle finish starts, and its power</td></tr>
+  <tr><td><code>200</code></td><td><code>tuning::armClearOfCatapult</code></td><td>The arm must be above this before the catapult may fire</td></tr>
+  <tr><td>firing height</td><td><code>tuning::armFiringHeight</code> = 270</td><td>Where Hold R Down sends the arm</td></tr>
+  <tr><td>brake below, hold above</td><td><code>tuning::armHoldAbove</code> = 80</td><td>Which way the motor stops, by height</td></tr>
+</table>
+
+<h2><span class="step">7 · Yours</span>Your notes</h2>
+<div class="predict">
+  <p>Questions I still have</p>
+  <textarea id="q6" data-q="Questions I still have" data-hint="Do not answer his questions fully. Pick one and suggest how he could find out himself: an experiment on the robot, a place to look in the code, or something to try on this page."></textarea>
+</div>
+<div class="predict">
+  <p>What I would change, on the robot or in the code</p>
+  <textarea id="q7" data-q="What I would change" data-hint="Ask what he expects the change to do, which other machine it touches, and how he would test whether it worked."></textarea>
+</div>
+<div class="row">
+  <button id="btnSave">Download my notes</button>
+  <button id="btnPrint" class="ghost">Print this page</button>
+  <span id="saveState" class="saved"></span>
+</div>
+<textarea id="notesOut" readonly aria-label="All my notes"></textarea>
+<p id="coachNote" class="saved" hidden>The <b>Talk it over</b> buttons send what you wrote in that box to Claude, and start a short conversation about it.
+The coach asks a couple of questions and then wraps up. It only works online. Each conversation is added to your notes under its box, showing who said what.</p>
+<p class="next"><a data-page="bar-shot" href="bar-shot.html">Next page: The bar shot →</a></p>
+
+<footer>
+  Code pieces are from branch <code>v3</code> of <code>kcy/otauto3-11</code> as of 15 December 2026. If the robot's code
+  changes, this page does not change with it. The simulations are a JavaScript model, not the robot's own program.
+  Page drafted with Claude; the notes in the boxes are the student's own.
+</footer>
+</main>
+<script>
+// What this page tells the shared code (tour.js) about itself.
+window.TOUR = {
+  id: "arm", title: "The arm",
+  about: "lifting a bag to Level 4: how the code knows the arm is at the top, why it slows near the top, hold or brake, and staying out of the catapult's way",
+  notesKey: "tour-arm-notes-v1", coachKey: "tour-arm-coach-v1",
+  topic: "the arm",
+  background: "the arm lifts a Bean Bag to the Level 4 platform. The code only knows the arm motor's angle in degrees (0 is all the way " +
+    "down). To raise, it runs at 100% until past 150 degrees, then keeps going until the motor slows below 7 rpm (the top), switching " +
+    "to 40% once past 220 degrees so the bag is put down gently and does not push bags already there; then it holds. The finish power " +
+    "was changed from 100% to 40% on 15 December. The motor uses brake below 80 degrees and hold above. The catapult may only fire " +
+    "when the arm is above 200 degrees, or it would hit the arm; the firing-height button sends the arm to 270 degrees."
+};
+</script>
+<script src="pages.js"></script>
+<script src="tour.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// The model. It follows the same steps as arm::raiseToL4() in the robot's code.
+// Made-up parts: the top of the arm's travel is taken to be 300 degrees, a
+// loaded arm at 100% power turns at about 60 rpm, and how far the bags on the
+// platform get pushed depends on how fast the arm arrives.
+// ---------------------------------------------------------------------------
+const TOP = 300, REACHED = 150, SETTLED_RPM = 7, RPM_PER_PCT = 0.6, CLEAR = 200, FIRING = 270, HOLD_ABOVE = 80;
+
+// Raise from the bottom. o.slowFrom (degrees), o.slowSpeed (percent).
+function simulateRaise(o) {
+  const steps = [];
+  let t = 0, a = 0, rpm = 0, cmd = 100, slowed = false, phase = "up", doneAt = -1, topRpm = -1, stoppedShort = false;
+  while (true) {
+    rpm += (cmd * RPM_PER_PCT - rpm) * 10 / 80;            // the motor takes a moment to change speed
+    if (a >= TOP) { if (topRpm < 0) topRpm = rpm; rpm = 0; a = TOP; }
+    a = Math.min(TOP, a + rpm * 6 * 0.01); t += 10;
+    if (phase === "up" && a >= REACHED) phase = "watch";  // well on its way: now start watching the speed
+    if (phase === "watch") {
+      if (!slowed && a >= o.slowFrom) { cmd = o.slowSpeed; slowed = true; }
+      if (rpm <= SETTLED_RPM && t > 200) { phase = "settle"; doneAt = t + 100; stoppedShort = a < TOP - 1; }
+    }
+    if (phase === "settle" && t >= doneAt) { phase = "hold"; cmd = 0; rpm = 0; }
+    steps.push({ t, a, rpm, cmd, phase, slowed });
+    if (phase === "hold" || t > 6000) break;
+  }
+  return { steps, topRpm: Math.max(0, topRpm), stoppedShort, endAngle: a, ms: t };
+}
+
+// ---------------------------------------------------------------------------
+// The cartoon: the arm, the Level 4 platform and the bags on it
+// ---------------------------------------------------------------------------
+const ac = $("armScene").getContext("2d"), tc2 = $("armTry").getContext("2d"), cc = $("clearScene").getContext("2d");
+const view = { a: 0, rpm: 0, cmd: 0, mode: "brake", carrying: true, push: 0, t: 0, sag: 0 };
+
+function drawArm(c, v, o) {
+  o = o || {};
+  const W = 1640, H = 600, floor = 520;
+  c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillStyle = "#e9ecf1"; c.fillRect(40, floor, W - 80, 30);
+  // robot
+  c.fillStyle = "#cbd2dc"; c.beginPath(); c.roundRect(360, floor - 150, 520, 90, 16); c.fill();
+  c.fillStyle = "#3b4656"; [450, 790].forEach(x => { c.beginPath(); c.arc(x, floor - 40, 40, 0, 7); c.fill(); });
+  // the platform
+  if (!o.noGoal) {
+    c.fillStyle = "#9aa5b4"; c.fillRect(1360, 150, 24, floor - 150); c.fillRect(1070, 150, 330, 20);
+    c.fillStyle = "#5b6676"; c.font = "26px system-ui, sans-serif"; c.fillText("Level 4", 1270, 200);
+    c.fillStyle = "#f2c230";                                // bags already on the platform
+    [0, 1].forEach(k => { c.beginPath(); c.roundRect(1175 + k * 70 + v.push, 116, 60, 34, 9); c.fill(); });
+  }
+  // the arm: pivot on the robot, tray at the end
+  const px = 700, py = floor - 150, L = 410, ang = (-8 + (v.a - v.sag) / TOP * 42) * Math.PI / 180;
+  const tx = px + L * Math.cos(ang), ty = py - L * Math.sin(ang);
+  if (o.catapult) {                                       // the catapult's swing, drawn as an arc the arm must stay above
+    c.fillStyle = "#fed7aa"; c.beginPath(); c.moveTo(px, py); c.arc(px, py, 430, -(-8 + CLEAR / TOP * 42) * Math.PI / 180, 8 * Math.PI / 180); c.closePath(); c.fill();
+    c.fillStyle = "#c2410c"; c.font = "26px system-ui, sans-serif"; c.fillText("where the catapult swings", px + 560, py - 40);
+  }
+  c.strokeStyle = o.color || "#15803d"; c.lineWidth = 20; c.beginPath(); c.moveTo(px, py); c.lineTo(tx, ty); c.stroke();
+  c.fillStyle = o.color || "#15803d"; c.fillRect(tx - 20, ty - 8, 110, 14);
+  if (v.carrying) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(tx + 6, ty - 42, 60, 34, 9); c.fill(); }
+  c.fillStyle = "#1c2430"; c.font = "600 30px system-ui, sans-serif"; c.fillText(Math.round(v.a - v.sag) + "°", px - 70, py - 60);
+  if (o.banner) { c.fillStyle = o.bannerColor || "#dc2626"; c.font = "600 38px system-ui, sans-serif"; c.fillText(o.banner, W / 2, 60); }
+}
+function armReadouts() {
+  $("rAngle").textContent = Math.round(view.a) + "°";
+  $("rPower").textContent = Math.round(view.cmd) + "%";
+  $("rRpm").textContent = Math.round(view.rpm) + " rpm";
+  $("rMode").textContent = view.mode;
+}
+let busy = false;
+function lock(on) { busy = on; ["btnUp", "btnDown", "btnFiring"].forEach(id => { $(id).disabled = on; }); }
+
+$("btnUp").onclick = function () {
+  if (busy) return; lock(true);
+  view.carrying = true; view.push = 0; view.a = 0;
+  const sim = simulateRaise({ slowFrom: 220, slowSpeed: 40 });
+  play(sim, s => { view.a = s.a; view.rpm = s.rpm; view.cmd = s.cmd; view.mode = s.a < HOLD_ABOVE ? "brake" : "hold"; drawArm(ac, view); armReadouts(); },
+    () => { view.carrying = false; view.push = sim.topRpm * 1.1; view.rpm = 0; view.cmd = 0; drawArm(ac, view); armReadouts(); lock(false); });
+};
+// Lowering and moving to the firing height are simple moves at a steady speed in this model.
+function glide(goal) {
+  if (busy) return; lock(true);
+  const from = view.a, t0 = performance.now(), ms = Math.abs(goal - from) / 360 * 1000;
+  view.carrying = false;
+  (function frame(now) {
+    const f = Math.min(1, (now - t0) / Math.max(1, ms * slow));
+    view.a = from + (goal - from) * f; view.rpm = f < 1 ? 60 : 0; view.cmd = f < 1 ? (goal < from ? -100 : 100) : 0;
+    view.mode = view.a < HOLD_ABOVE ? "brake" : "hold";
+    drawArm(ac, view); armReadouts();
+    if (f < 1) requestAnimationFrame(frame); else lock(false);
+  })(t0);
+}
+$("btnDown").onclick = () => glide(0);
+$("btnFiring").onclick = () => glide(FIRING);
+
+// ---------------------------------------------------------------------------
+// Part 3: tune the finish
+// ---------------------------------------------------------------------------
+const tryView = { a: 0, rpm: 0, cmd: 0, carrying: true, push: 0, sag: 0 };
+function showArmSliders() { $("vFrom").textContent = $("sFrom").value + "°"; $("vFinish").textContent = $("sFinish").value + "%"; }
+$("sFrom").oninput = showArmSliders; $("sFinish").oninput = showArmSliders;
+$("btnArmTry").onclick = function () {
+  const b = this; b.disabled = true;
+  const slowFrom = +$("sFrom").value, slowSpeed = +$("sFinish").value;
+  const sim = simulateRaise({ slowFrom, slowSpeed });
+  tryView.carrying = true; tryView.push = 0; $("armResult").textContent = "";
+  play(sim, s => { tryView.a = s.a; drawArm(tc2, tryView); }, () => {
+    b.disabled = false;
+    const push = sim.stoppedShort ? 0 : sim.topRpm * 1.1;
+    if (!sim.stoppedShort) { tryView.carrying = false; tryView.push = push; }
+    drawArm(tc2, tryView, sim.stoppedShort ? { banner: "Stopped short at " + Math.round(sim.endAngle) + "°" } : {});
+    $("armResult").textContent = sim.stoppedShort
+      ? "The arm got so slow that the code decided it had reached the top. It stopped at " + Math.round(sim.endAngle) + "° with the bag still on it."
+      : push > 40 ? "It arrived fast and shoved the bags along the platform." : push > 20 ? "It nudged the bags a little." : "It set the bag down gently.";
+    const row = $("armLog").insertRow(1);
+    [slowFrom + "°", slowSpeed + "%", sim.stoppedShort ? "did not reach the top" : Math.round(sim.topRpm) + " rpm",
+     sim.stoppedShort ? "none" : Math.round(push) + " (model units)", (sim.ms / 1000).toFixed(2) + " s"].forEach(v => { row.insertCell().textContent = v; });
+    while ($("armLog").rows.length > 7) $("armLog").deleteRow(7);
+  });
+};
+
+// ---------------------------------------------------------------------------
+// Part 4: hold or brake
+// ---------------------------------------------------------------------------
+const holdView = { a: TOP, rpm: 0, cmd: 0, carrying: true, push: 0, sag: 0 };
+let sagTimer = 0;
+function setHold(mode) {
+  document.querySelectorAll("#holdPick button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  cancelAnimationFrame(sagTimer); holdView.sag = 0;
+  const t0 = performance.now();
+  (function frame(now) {
+    holdView.sag = mode === "brake" ? Math.min(70, (now - t0) / 1000 * 22) : 0;   // made up: a braked arm slowly sinks under the bag's weight
+    drawArm($("holdScene").getContext("2d"), holdView, { noGoal: true,
+      banner: mode === "brake" ? "brake: the motor only resists" : "hold: the motor pushes back to stay put", bannerColor: "#1c2430" });
+    if (mode === "brake" && holdView.sag < 70) sagTimer = requestAnimationFrame(frame);
+  })(t0);
+}
+document.querySelectorAll("#holdPick button").forEach(b => b.onclick = () => setHold(b.dataset.mode));
+
+// ---------------------------------------------------------------------------
+// Part 5: the arm and the catapult
+// ---------------------------------------------------------------------------
+const clearView = { a: 120, carrying: false, push: 0, sag: 0 };
+let clearMsg = null;
+function drawClear() {
+  const a = +$("sClear").value; clearView.a = a; $("vClear").textContent = a + "°";
+  drawArm(cc, clearView, Object.assign({ noGoal: true, catapult: true, color: a > CLEAR ? "#15803d" : "#dc2626" }, clearMsg || {}));
+}
+$("sClear").oninput = function () { clearMsg = null; $("clearResult").textContent = ""; drawClear(); };
+$("btnClearFire").onclick = function () {
+  const a = +$("sClear").value;
+  if (a > CLEAR) { clearMsg = { banner: "Fired", bannerColor: "#15803d" }; $("clearResult").textContent = "The arm is at " + a + "°, above 200°, so the catapult fires."; }
+  else { clearMsg = { banner: "BEEP: not allowed" }; $("clearResult").textContent = "The arm is at " + a + "°. That is not above 200°, so the code beeps and does nothing."; }
+  drawClear();
+};
+
+drawArm(ac, view); armReadouts(); showArmSliders(); drawArm(tc2, tryView); setHold("hold"); drawClear();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

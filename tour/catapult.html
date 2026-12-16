@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code tour: the catapult</title>
+<meta name="claude:search" content="An interactive lesson about the code that runs a VEX IQ robot's catapult. The reader presses buttons on a cartoon catapult, compares two ways of deciding when to stop pulling back, reads a motor speed chart, and sees simple Python-style code beside the real C++. It has boxes to write predictions in and a coach that asks follow-up questions. Also called a code tour or explorable explanation.">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<main>
+
+<div class="nav"><a data-page="index" href="index.html">← All pages</a><a data-page="arm" href="arm.html">Next: The arm →</a></div>
+<div class="kicker">Code tour · page 2 · robot 86000A</div>
+<h1>The catapult: how does the code know when to stop pulling?</h1>
+<p class="lead">You built the catapult and you have fixed it more than once, so you already know the machine.
+This chapter is about the small piece of code that runs it. We start with a simple version, find out why it
+wasn't good enough, and end at the real code on the robot.</p>
+<p>There are boxes to write in along the way. They save on this laptop as you type, and the button at the
+bottom turns them into a file you can keep.</p>
+<div class="row"><button id="btnClear" class="ghost">Reset this page</button>
+  <span id="clearState" class="saved">Empties the boxes and coach conversations on this page, to start fresh.</span></div>
+<p id="cloudState" class="saved">Your answers are kept in this browser.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h2><span class="step">1 · See</span>The machine</h2>
+<p>Motors spin <b>forward</b> to pull the catapult back. A ratchet holds it. Motors spin <b>backward</b> for a
+moment and the ratchet lets go.</p>
+
+<canvas id="machine" width="1640" height="700"></canvas>
+<div class="row">
+  <button id="btnCock">Cock</button>
+  <button id="btnFire" class="ghost" disabled>Fire</button>
+  <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span>
+  <span class="saved">This is a cartoon. Your catapult looks different.</span>
+</div>
+<div class="read">
+  <div><span>Motors have turned</span><b id="rTravel">0°</b></div>
+  <div><span>Motor speed</span><b id="rSpeed">0 rpm</b></div>
+  <div><span>Bands stretched</span><b id="rStretch">0°</b></div>
+  <div><span>Time</span><b id="rTime">0.00 s</b></div>
+</div>
+<details>
+  <summary>How many degrees are in a circle? (open if you want to know more)</summary>
+  <p>A degree is a small slice of a turn. One full turn is <b>360 degrees</b>, written 360°. Half a turn is 180°. A quarter turn is 90°.</p>
+  <p>The robot's motors count how far they have turned in degrees, and they keep counting past 360. Drag the slider and watch.</p>
+  <canvas id="dial" width="1640" height="420"></canvas>
+  <label class="slider">The motor has turned <b id="vDial">90°</b>
+    <input type="range" id="sDial" min="0" max="1440" step="5" value="90"></label>
+  <p>A full pull of the catapult is about 1,250°. Set the slider there. How many turns is that?</p>
+  <p><b>What is rpm?</b> It means "revolutions per minute": how many full turns the motor would make in one minute at this speed.
+  At 120 rpm the motor makes 2 turns every second, which is 720° every second. At 60 rpm it makes 1 turn a second.</p>
+</details>
+
+<p>Press <b>Cock</b> and watch the numbers. For the first part the motors turn but the bands don't stretch.
+That part is the <b>slack</b>. Then the bands start to stretch and the motors slow down.</p>
+
+<div class="predict">
+  <p>You are the expert here. In your own words: what holds the catapult back once it is pulled, and what lets go when it fires?</p>
+  <textarea id="q1" data-q="What holds the catapult back, and what lets go when it fires?" data-hint="A ratchet holds it; spinning the motors backward moves a lever that releases the ratchet. He built it and knows the details better than you: ask him about a detail."></textarea>
+</div>
+<div class="predict">
+  <p>On the real robot, where does the slack come from? (Claude doesn't know. The cartoon shows a loose string, which is a guess.)</p>
+  <textarea id="q2" data-q="Where does the slack come from on the real robot?" data-hint="Nobody but him knows. Trust his answer and ask how he could check it, or why the slack might differ from pull to pull (measured 515 to 737 degrees)."></textarea>
+</div>
+<div class="predict">
+  <p>What does the cartoon get wrong about your catapult?</p>
+  <textarea id="q3" data-q="What does the cartoon get wrong?" data-hint="The cartoon uses a string and spool, which is a guess. Trust him; ask which difference matters most for how the code works."></textarea>
+</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h2><span class="step">2 · Read</span>The simplest code that works</h2>
+<p>This is written in Python style so it is easy to read. The robot's real code is in C++, and we get to that in part 6.</p>
+<pre>def cock():
+    motors.spin_forward()
+    wait_until(catapult_stopped_moving)     <span class="cm"># it is against its end stop</span>
+    motors.stop()
+
+def fire():
+    motors.spin_backward()
+    wait(0.3)                               <span class="cm"># seconds: long enough to let go</span>
+    cock()                                  <span class="cm"># get ready for the next shot</span></pre>
+<p>This always pulls all the way back, so every shot is full power. On 13 December full power sent bags
+too far: they reached Level 3 and slid off the back. So you wanted a way to pull back <b>less</b>.</p>
+
+<!-- ------------------------------------------------------------------ -->
+<h2><span class="step">3 · Read</span>First idea: count from the start</h2>
+<p>A full pull is about 1,250° of motor turning. So for a gentler shot, stop early: at 97%, stop after about 1,212°.</p>
+<p>Here is the catch. What throws the bag is how far the <b>bands</b> are stretched. The motors' turning is made of two parts, and only the second part stretches the bands:</p>
+<div class="split"><div class="sl" style="width:54%">slack: motors turn, nothing stretches</div><div class="st" style="width:46%">stretch: this is the power</div></div>
+<p>It is like a slingshot with a loose rubber band. Moving your hand back does nothing until the rubber goes tight. After that, every bit further makes the shot stronger.</p>
+<pre>def cock(percent):
+    target = 1250 * percent / 100
+    motors.spin_forward()
+    while True:
+        if <span class="tb">motors_turned() &gt;= target</span>:
+            motors.stop()
+            return
+        wait(0.01)</pre>
+
+<div class="predict">
+  <p>Predict before you try it: the slack is not the same on every pull. If this pull has <u>more</u> slack than the last one, and the code counts from the start, will the shot be stronger, weaker or the same? Why?</p>
+  <textarea id="q4" data-q="More slack, counting from the start: stronger, weaker or the same? Why?" data-hint="Weaker: stretch = motor turning minus slack, so more slack leaves less stretch when the total is fixed."></textarea>
+</div>
+
+<h2><span class="step">4 · Try</span>Six pulls, two ways of counting</h2>
+<p>Each bar is one pull. Its height is how far the <b>bands</b> ended up stretched, which is what sets the power of the shot.
+The six slack amounts are real ones measured on the robot.</p>
+<canvas id="bars" width="1640" height="620"></canvas>
+<div class="row">
+  <label class="slider">Count from the start: stop at <b id="vTravel">97%</b>
+    <input type="range" id="sTravel" min="85" max="100" value="97"></label>
+  <label class="slider">Count from where the bands start: stop at <b id="vStretch">94%</b>
+    <input type="range" id="sStretch" min="85" max="100" value="94"></label>
+</div>
+<div class="row"><button id="btnNewSlack" class="ghost">Six new pulls</button>
+  <span id="barsResult" class="result"></span></div>
+<div class="model">This is a model. It follows the same rules as the robot's code, with made-up wobble in the motor speed. The real robot will not match it number for number.</div>
+
+<div class="predict">
+  <p>What did you find? Is there a setting where both ways give the same answer? Why?</p>
+  <textarea id="q5" data-q="Six pulls: what did you find? When do both ways agree?" data-hint="Counting from the start gives uneven stretch (about 90 degrees spread); counting from where the bands start gives nearly even stretch. At 100% both pull to the end stop, so they agree."></textarea>
+</div>
+
+<h3>Why this mattered on the field</h3>
+<p>Take two real pulls. Both stop at the same place, 1,212°, because the code counted from the start:</p>
+<div class="split"><div class="sl" style="width:52%">slack 649°</div><div class="st" style="width:45%">stretch 563°</div><div class="no" style="width:3%"></div></div>
+<div class="split"><div class="sl" style="width:59%">slack 737°</div><div class="st" style="width:38%">stretch 475°</div><div class="no" style="width:3%"></div></div>
+<p>The code thinks these two shots are the same. The bands disagree: one is stretched 88° further than the other, which is about
+a seventh of a full stretch. So the same setting can give a strong shot and then a weak one, and you can't tune a shot that keeps changing.</p>
+<p>That fits what you saw on 13 December. Counting from the start at 97%, out of 25 shots, 10 stayed on Level 3, 6 fell short,
+8 went too far and were lost, and 1 stopped on the edge of Level 2.</p>
+<p>Uneven stretch was the main suspect, so the code was changed to count from where the bands start. After the change the robot's log showed
+the stretch coming out nearly the same on every pull (543° to 547° in one run of seven).</p>
+<p>An honest note: the bags still did not all land in the same place after the change. So the slack was <b>one</b> cause, and there is at least one more that nobody has found yet.</p>
+<div class="predict">
+  <p>What else could make two shots with the same stretch land in different places? List your suspects.</p>
+  <textarea id="q6" data-q="Same stretch, different landing: what are my suspects?" data-hint="Open question with no known answer. Possible suspects: how the bag sits in the cup, the bag's shape or filling, robot position or angle at the bar, robot still rocking when it fires, battery level, bands warming or wearing, the release. Ask how he would test one suspect while keeping everything else the same."></textarea>
+</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h2><span class="step">5 · See + Try</span>Second idea: notice when the motors slow down</h2>
+<p>The robot can't see the bands. It can read how fast its motors are spinning. Free spinning is about 120 rpm.
+When the bands start to pull, the speed drops. So the code watches for that drop and starts counting from there.</p>
+<p>The grey lines are six real pulls from the robot's log on 13 December. Press <b>Run one pull</b> to add a model pull on top.</p>
+<canvas id="speed" width="1640" height="700"></canvas>
+<div class="row">
+  <label class="slider">"Slowed down" means below <b id="vFrac">85%</b> of the fastest speed so far
+    <input type="range" id="sFrac" min="55" max="99" value="85"></label>
+  <button id="btnRun">Run one pull</button>
+  <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span>
+</div>
+<div id="speedResult" class="result"></div>
+
+<div class="predict">
+  <p>Predict first: what goes wrong if "slowed down" is set to 97%? What goes wrong at 60%? Then try both.</p>
+  <textarea id="q7" data-q="What goes wrong at 97%? At 60%? What did you see?" data-hint="At 97% ordinary wobble in motor speed looks like slowing down, so the code starts counting far too early and the shot is weak. At 60% it notices too late (or never) and pulls to the end stop, so every shot is full power."></textarea>
+</div>
+
+<details>
+  <summary>What the robot's log showed (open after you have tried it)</summary>
+  <p>Across the test session the slack ranged from about 515° to 737°. The stretch after it was close to 600° on a full pull.
+  Counting from the start, a 97% pull could leave the bands anywhere from about 475° to 575° stretched. Counting from
+  where the motors slowed, the pulls in one run all came out within a few degrees of each other.</p>
+  <p>One thing nobody knows yet: how exact the "slowed down" detector is. It could be a little late by a different amount each time.</p>
+</details>
+
+<!-- ------------------------------------------------------------------ -->
+<h2><span class="step">6 · Read</span>From simple code to the real code</h2>
+<p>The loop asks four questions, a hundred times a second. Each has its own colour, and the colours are the same in both versions.</p>
+<div class="key">
+  <span class="ka">Have the motors slowed down?</span><span class="kb">Stretched far enough?</span>
+  <span class="kc">Stopped moving?</span><span class="kd">Taking too long?</span>
+</div>
+<div class="tabs">
+  <button id="tabSimple" class="on">Simple (Python style)</button>
+  <button id="tabReal">Real (C++ on the robot)</button>
+</div>
+<div id="paneSimple">
+<pre>def cock(percent):
+    target = 600 * percent / 100
+    fastest = 0
+    bands_started_at = None
+    motors.spin_forward()
+
+    while True:
+        fastest = max(fastest, speed())
+        <span class="ta">if bands_started_at is None and speed() &lt; 0.85 * fastest:</span>   <span class="cm"># twice in a row</span>
+        <span class="ta">    bands_started_at = motors_turned()</span>
+
+        <span class="tb">if bands_started_at is not None and motors_turned() - bands_started_at &gt;= target:</span>
+            motors.stop()
+            return "stretch"
+
+        <span class="tc">if not_moved_for(0.25):</span>          <span class="cm"># seconds</span>
+            motors.stop()
+            return "still"                  <span class="cm"># against the end stop</span>
+
+        <span class="td">if time_so_far() &gt; 4:</span>            <span class="cm"># seconds</span>
+            motors.stop()
+            return "timeout"
+
+        wait(0.01)</pre>
+</div>
+<div id="paneReal" hidden>
+<p>These pieces are copied from <code>src/subsystems/catapult.cpp</code>. Lines marked <code>// ...</code> are left out to keep it short.</p>
+<pre><span class="cm">// Spot where the bands start loading: the motors slow down below
+// cockLoadSpeedFraction of their fastest speed so far in this cock (two
+// checks in a row, so one odd reading doesn't count). The first 300 ms are
+// skipped, because the motors are still getting up to speed.</span>
+void watchForLoad(uint32_t now, double travel, double rpm) {
+  if (rpm &gt; fastestRpm) {
+    fastestRpm = rpm;
+  }
+  if (loadStartTravel &gt;= 0 || now - cockingStarted &lt; 300) {
+    return; <span class="cm">// already found, or too early to tell</span>
+  }
+  <span class="ta">if (rpm &lt; fastestRpm * tuning::cockLoadSpeedFraction) {</span>
+    slowChecks++;
+    if (slowChecks &gt;= 2) {
+      <span class="ta">loadStartTravel = travel;</span>
+    }
+  } else {
+    slowChecks = 0;
+  }
+}
+
+bool stretchTargetReached(double travel) {
+  <span class="tb">return targetStretch &gt; 0 && loadStartTravel &gt;= 0 &&
+         stretchNow(travel) &gt;= targetStretch;</span>
+}</pre>
+<pre><span class="cm">// inside cockWatcher(), the loop that runs every 10 ms</span>
+      watchForLoad(now, travel, speed);
+
+      <span class="tb">if (tuning::cockFromStretch && stretchTargetReached(travel)) {</span>
+        finishAndReport("stretch");
+      } <span class="cm">// ...</span>
+        <span class="tc">if (now - lastMovedTime &gt;= (uint32_t)tuning::cockStillMs) {</span>
+          <span class="cm">// ...</span>
+          finishAndReport(wellShort ? "short" : "still");
+        } <span class="td">else if (now - cockingStarted &gt;= (uint32_t)tuning::cockTimeoutMs) {</span>
+          finishAndReport("timeout");
+        }
+      <span class="cm">// ...</span>
+    wait(10, msec);</pre>
+</div>
+
+<h3>Same idea, two sets of names</h3>
+<table>
+  <tr><th>Simple</th><th>Real code</th><th>What it is</th></tr>
+  <tr><td><code>motors_turned()</code></td><td><code>travel</code></td><td>Degrees the motors have turned in this pull</td></tr>
+  <tr><td><code>speed()</code></td><td><code>rpm</code>, <code>speed</code></td><td>How fast the motors are spinning now</td></tr>
+  <tr><td><code>fastest</code></td><td><code>fastestRpm</code></td><td>The fastest speed seen so far in this pull</td></tr>
+  <tr><td><code>bands_started_at</code></td><td><code>loadStartTravel</code></td><td>Where the motors slowed down (−1 means not found yet)</td></tr>
+  <tr><td><code>target</code></td><td><code>targetStretch</code></td><td>How far to stretch the bands this time</td></tr>
+  <tr><td><code>0.85</code></td><td><code>tuning::cockLoadSpeedFraction</code></td><td>What counts as "slowed down"</td></tr>
+  <tr><td><code>0.25</code> s</td><td><code>tuning::cockStillMs</code> = 250</td><td>How long without moving counts as stopped</td></tr>
+  <tr><td><code>4</code> s</td><td><code>tuning::cockTimeoutMs</code> = 4000</td><td>The longest it will try</td></tr>
+  <tr><td><code>600</code>, <code>percent</code></td><td><code>tuning::fullStretchDegrees</code>, <code>tuning::cockStretchPercent</code> = 94</td><td>A full stretch, and how much of it to use</td></tr>
+</table>
+<p>The numbers on the right all live in one file, <code>include/tuning.h</code>, so you can change a number without hunting through the code.</p>
+
+<div class="predict">
+  <p>The real code has things the simple version left out, like <code>slowChecks</code> and the 300 ms wait. Pick one and say why you think it is there.</p>
+  <textarea id="q8" data-q="Pick one thing the real code adds. Why is it there?" data-hint="slowChecks needs two slow readings in a row so one odd reading does not fool it. The 300 ms wait skips the time the motors are still speeding up, when they are far below their fastest speed for a different reason."></textarea>
+</div>
+
+<!-- ------------------------------------------------------------------ -->
+<h2><span class="step">7 · Yours</span>Your notes</h2>
+<div class="predict">
+  <p>Questions I still have</p>
+  <textarea id="q9" data-q="Questions I still have" data-hint="Do not answer his questions fully. Pick one and suggest how he could find out himself: an experiment on the robot, a place to look in the code, or something to try on this page."></textarea>
+</div>
+<div class="predict">
+  <p>What I would change, on the robot or in the code</p>
+  <textarea id="q10" data-q="What I would change" data-hint="Ask what he expects the change to do and how he would test whether it worked."></textarea>
+</div>
+<div class="row">
+  <button id="btnSave">Download my notes</button>
+  <button id="btnPrint" class="ghost">Print this page</button>
+  <span id="saveState" class="saved"></span>
+</div>
+<textarea id="notesOut" readonly aria-label="All my notes"></textarea>
+<p id="coachNote" class="saved" hidden>The <b>Talk it over</b> buttons send what you wrote in that box to Claude, and start a short conversation about it.
+The coach asks a couple of questions and then wraps up. It only works online. Each conversation is added to your notes under its box, showing who said what.</p>
+
+<p class="next"><a data-page="arm" href="arm.html">Next page: The arm →</a></p>
+
+<footer>
+  Code pieces are from branch <code>v3</code> of <code>kcy/otauto3-11</code> as of 15 December 2026. If the robot's code
+  changes, this page does not change with it. The simulations are a JavaScript model of the catapult, not the robot's
+  own program. Page drafted with Claude; the notes in the boxes are the student's own.
+</footer>
+</main>
+
+<script>
+// What this page tells the shared code (tour.js) about itself.
+window.TOUR = {
+  id: "catapult", title: "The catapult",
+  about: "how the code knows when to stop pulling the catapult back",
+  notesKey: "tour-catapult-notes-v1", coachKey: "tour-catapult-coach-v2",
+  topic: "the catapult",
+  background: "the catapult's motors spin forward to pull it back against rubber bands; a ratchet holds it; spinning backward " +
+    "releases it. Each pull is slack first (motors turn freely at about 120 rpm, 515 to 737 degrees) and then about 600 degrees " +
+    "of stretch (motors slow to about 55 rpm). The old code stopped after a fixed number of degrees from the start. The new code " +
+    "notices the motors dropping below 85% of their fastest speed and counts stretch from there."
+};
+</script>
+<script src="pages.js"></script>
+<script src="tour.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// The model. Numbers come from the robot's log of 13 December 2026:
+// free speed about 120 rpm; at the load point it drops to about 92 rpm and
+// then falls to about 55 rpm by the end stop, 600 degrees later.
+// ---------------------------------------------------------------------------
+const FULL_STRETCH = 600, FULL_TRAVEL = 1250, FREE_RPM = 121, LOAD_RPM = 92, END_RPM = 55;
+const REAL_SLACK = [714, 660, 674, 649, 708, 737];
+// Motor speed every 50 degrees of travel, six full pulls (run 13, cocks 2,3,4,6,7,8).
+const REAL_RPM = [
+ [0,121,123,120,126,119,119,122,124,122,122,122,120,113,87,94,86,86,80,73,69,66,68,62,54,58],
+ [0,123,120,118,120,121,118,120,119,120,124,117,124,100,94,89,81,84,65,72,67,62,69,54,57,37],
+ [0,123,123,120,122,117,122,117,119,119,126,120,116,89,90,85,85,79,71,74,68,61,62,53,59,9],
+ [0,127,120,122,123,118,121,127,122,116,122,106,99,90,94,80,74,72,73,63,64,60,52,56,37],
+ [0,128,119,125,125,123,120,121,121,124,123,122,125,118,92,88,79,81,77,68,72,69,64,64,57,58,13],
+ [0,128,119,119,120,118,123,115,117,120,121,117,117,115,90,91,90,78,81,68,71,63,56,58,56,55,15]];
+
+// A repeatable random number maker, so the same seed gives the same pull.
+function rng(seed) {
+  let s = seed >>> 0;
+  return function () { s = (s + 0x6D2B79F5) >>> 0; let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function wobble(r) { return (r() + r() + r() - 1.5) * 2 * 3; } // roughly +/- 3 rpm
+
+// Simulate one pull. method: "full", "travel" or "stretch". percent: 85..100.
+// frac: what counts as "slowed down". Returns every 10 ms step.
+function simulate(o) {
+  const r = rng(o.seed || 1), slack = o.slack, steps = [];
+  let t = 0, travel = 0, fastest = 0, slow = 0, load = -1, stillFor = 0, why = "";
+  const targetTravel = o.method === "travel" && o.percent < 100 ? FULL_TRAVEL * o.percent / 100 : 0;
+  const targetStretch = o.method === "stretch" && o.percent < 100 ? FULL_STRETCH * o.percent / 100 : 0;
+  while (!why) {
+    const real = Math.max(0, travel - slack);          // true band stretch
+    let rpm;
+    if (real >= FULL_STRETCH) rpm = 0;                   // against the end stop
+    else {
+      rpm = travel < slack ? FREE_RPM : LOAD_RPM - (LOAD_RPM - END_RPM) * real / FULL_STRETCH;
+      rpm = Math.min(rpm, FREE_RPM * t / 150 + 5) + wobble(r);   // 150 ms to get going
+      if (rpm < 0) rpm = 0;
+    }
+    travel = Math.min(travel + rpm * 6 * 0.01, slack + FULL_STRETCH);
+    t += 10;
+    if (rpm > fastest) fastest = rpm;
+    if (load < 0 && t >= 300) {                          // the detector
+      if (rpm < fastest * o.frac) { slow++; if (slow >= 2) load = travel; } else slow = 0;
+    }
+    stillFor = rpm < 1 ? stillFor + 10 : 0;
+    if (targetStretch && load >= 0 && travel - load >= targetStretch) why = "stretch";
+    else if (targetTravel && travel >= targetTravel) why = "partial";
+    else if (t >= 300 && stillFor >= 250)   // stopped well short of the target = "short" (a weak shot)
+      why = targetStretch && load >= 200 && travel - load < targetStretch - 30 ? "short" : "still";
+    else if (t >= 4000) why = "timeout";
+    steps.push({ t, travel, rpm, stretch: Math.max(0, travel - slack), fastest, load });
+  }
+  const last = steps[steps.length - 1];
+  return { steps, why, slack, load, stretch: last.stretch, travel: last.travel, ms: last.t };
+}
+
+// ---------------------------------------------------------------------------
+// Part 1: the cartoon
+// ---------------------------------------------------------------------------
+const mc = $("machine").getContext("2d");
+let machine = { travel: 0, stretch: 0, rpm: 0, t: 0, slack: 680, fired: 0, busy: false, cocked: false };
+
+function drawMachine() {
+  const c = mc, W = 1640, H = 700, m = machine;
+  c.clearRect(0, 0, W, H);
+  c.lineCap = "round"; c.lineJoin = "round";
+  // The shapes are drawn pivot-on-the-left and then flipped, so the catapult
+  // throws to the RIGHT. Words are drawn afterwards, not flipped.
+  c.save(); c.translate(W, 0); c.scale(-1, 1);
+  c.fillStyle = "#e9ecf1"; c.fillRect(120, 520, 1400, 34);
+  const px = 820, py = 500, L = 480, up = 58, down = 14;
+  const ang = (up - (up - down) * m.stretch / FULL_STRETCH) * Math.PI / 180;
+  const tx = px + L * Math.cos(ang), ty = py - L * Math.sin(ang);
+  const bx = px + L * 0.55 * Math.cos(ang), by = py - L * 0.55 * Math.sin(ang);
+  const heat = m.stretch / FULL_STRETCH;
+  c.strokeStyle = `rgb(${Math.round(190 + 50 * heat)}, ${Math.round(150 - 110 * heat)}, ${Math.round(60 - 30 * heat)})`;
+  c.lineWidth = 16 - 8 * heat;
+  c.beginPath(); c.moveTo(730, 170); c.lineTo(bx, by); c.stroke();
+  c.fillStyle = "#1c2430"; c.fillRect(710, 150, 40, 370);
+  c.strokeStyle = "#1c2430"; c.lineWidth = 22;
+  c.beginPath(); c.moveTo(px, py); c.lineTo(tx, ty); c.stroke();
+  c.beginPath(); c.arc(px, py, 20, 0, 7); c.fillStyle = "#1c2430"; c.fill();
+  c.save(); c.translate(tx, ty); c.rotate(-ang);
+  c.fillStyle = "#1c2430"; c.fillRect(-6, -44, 70, 18); c.fillRect(-6, -44, 14, 50);
+  if (m.fired === 0) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(6, -78, 54, 34, 10); c.fill(); }
+  c.restore();
+  if (m.fired > 0) {                                     // bag in the air, thrown over the pivot
+    const f = m.fired, fx = 1050 - 1010 * f, fy = 40 + 900 * (f - 0.3) * (f - 0.3);
+    c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(fx, fy, 54, 34, 10); c.fill();
+  }
+  // motor spool; the string sags while there is slack
+  const sx = 1480, sy = 440, R = 62;
+  const slackLeft = Math.max(0, 1 - m.travel / m.slack);
+  c.strokeStyle = "#7a8798"; c.lineWidth = 5;
+  c.beginPath(); c.moveTo(tx, ty);
+  c.quadraticCurveTo((tx + sx) / 2, (ty + sy - R) / 2 + 230 * slackLeft, sx, sy - R); c.stroke();
+  c.fillStyle = "#fff"; c.strokeStyle = "#1c2430"; c.lineWidth = 8;
+  c.beginPath(); c.arc(sx, sy, R, 0, 7); c.fill(); c.stroke();
+  const rot = m.travel * Math.PI / 180;
+  c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + R * Math.cos(rot), sy + R * Math.sin(rot)); c.stroke();
+  c.restore();
+  // words
+  c.fillStyle = "#5b6676"; c.font = "26px system-ui, sans-serif"; c.textAlign = "center";
+  c.fillText("rubber bands", W - 730, 130);
+  c.fillText("catapult arm", W - 1010, 596);
+  c.fillText("motors", W - 1480, 596);
+  let phase = "released";
+  if (m.busy && m.stretch <= 0) phase = "slack: motors turn, bands don't stretch";
+  else if (m.busy) phase = "bands stretching: motors slow down";
+  else if (m.cocked) phase = "cocked: the ratchet is holding it";
+  c.fillStyle = "#1c2430"; c.font = "600 30px system-ui, sans-serif"; c.fillText(phase, W / 2, 660);
+  c.textAlign = "left";
+  $("rTravel").textContent = Math.round(m.travel) + "°";
+  $("rSpeed").textContent = Math.round(m.rpm) + " rpm";
+  $("rStretch").textContent = Math.round(m.stretch) + "°";
+  $("rTime").textContent = (m.t / 1000).toFixed(2) + " s";
+}
+
+$("btnCock").onclick = function () {
+  if (machine.busy || machine.cocked) return;
+  const slack = REAL_SLACK[Math.floor(Math.random() * REAL_SLACK.length)];
+  machine = { travel: 0, stretch: 0, rpm: 0, t: 0, slack, fired: 0, busy: true, cocked: false };
+  $("btnCock").disabled = true;
+  const sim = simulate({ slack, method: "full", percent: 100, frac: 0.85, seed: Date.now() });
+  play(sim, s => { machine.travel = s.travel; machine.stretch = s.stretch; machine.rpm = s.rpm; machine.t = s.t; drawMachine(); },
+    () => { machine.busy = false; machine.cocked = true; machine.rpm = 0; $("btnFire").disabled = false; drawMachine(); });
+};
+$("btnFire").onclick = function () {
+  if (!machine.cocked) return;
+  machine.cocked = false; $("btnFire").disabled = true;
+  const from = machine.stretch, t0 = performance.now(), flight = 700 * slow;
+  function frame(now) {
+    const f = Math.min(1, (now - t0) / flight);
+    machine.stretch = from * Math.max(0, 1 - f * 6);     // the arm snaps up fast
+    machine.fired = Math.max(0.001, f);
+    drawMachine();
+    if (f < 1) requestAnimationFrame(frame);
+    else { machine.travel = 0; machine.t = 0; $("btnCock").disabled = false; drawMachine(); }
+  }
+  requestAnimationFrame(frame);
+};
+
+// ---------------------------------------------------------------------------
+// Degrees in a circle
+// ---------------------------------------------------------------------------
+const dc = $("dial").getContext("2d");
+function drawDial() {
+  const c = dc, W = 1640, H = 420, deg = +$("sDial").value, cx = 260, cy = 210, R = 120;
+  c.clearRect(0, 0, W, H); c.lineCap = "round";
+  c.strokeStyle = "#d9dee6"; c.lineWidth = 3;
+  for (let a = 0; a < 360; a += 30) {                    // tick marks every 30 degrees
+    const r = a * Math.PI / 180 - Math.PI / 2;
+    c.beginPath(); c.moveTo(cx + (R + 8) * Math.cos(r), cy + (R + 8) * Math.sin(r));
+    c.lineTo(cx + (R + 26) * Math.cos(r), cy + (R + 26) * Math.sin(r)); c.stroke();
+  }
+  c.fillStyle = "#5b6676"; c.font = "24px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]].forEach(([a, t]) => {
+    const r = a * Math.PI / 180 - Math.PI / 2; c.fillText(t, cx + (R + 54) * Math.cos(r), cy + (R + 54) * Math.sin(r)); });
+  c.fillStyle = "#fff"; c.strokeStyle = "#1c2430"; c.lineWidth = 8;
+  c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); c.stroke();
+  const part = deg % 360, r0 = -Math.PI / 2, r1 = r0 + part * Math.PI / 180;
+  c.fillStyle = "#fed7aa"; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R - 6, r0, r1); c.closePath(); c.fill();
+  c.strokeStyle = "#c2410c"; c.lineWidth = 10; c.beginPath(); c.moveTo(cx, cy);
+  c.lineTo(cx + (R - 10) * Math.cos(r1), cy + (R - 10) * Math.sin(r1)); c.stroke();
+  const turns = Math.floor(deg / 360);
+  c.textAlign = "left"; c.fillStyle = "#1c2430"; c.font = "600 44px system-ui, sans-serif";
+  c.fillText(deg + "°", 560, 110);
+  c.font = "32px system-ui, sans-serif";
+  c.fillText("= " + turns + (turns === 1 ? " full turn" : " full turns") + " and " + part + "° more", 560, 180);
+  c.fillText("= " + (deg / 360).toFixed(2) + " turns", 560, 240);
+  for (let k = 0; k < 4; k++) {                          // one small circle per full turn
+    c.strokeStyle = "#1c2430"; c.lineWidth = 5; c.fillStyle = k < turns ? "#fb923c" : "#fff";
+    c.beginPath(); c.arc(590 + k * 90, 330, 30, 0, 7); c.fill(); c.stroke();
+    if (k === turns && part > 0) { c.fillStyle = "#fb923c"; c.beginPath(); c.moveTo(590 + k * 90, 330);
+      c.arc(590 + k * 90, 330, 27, r0, r1); c.closePath(); c.fill(); }
+  }
+  $("vDial").textContent = deg + "°";
+}
+$("sDial").oninput = drawDial;
+
+// ---------------------------------------------------------------------------
+// Part 4: six pulls, two ways
+// ---------------------------------------------------------------------------
+const bc = $("bars").getContext("2d");
+let slacks = REAL_SLACK.slice(), barSeed = 7;
+
+function drawBars() {
+  const c = bc, W = 1640, H = 620, tp = +$("sTravel").value, sp = +$("sStretch").value;
+  $("vTravel").textContent = tp + "%"; $("vStretch").textContent = sp + "%";
+  c.clearRect(0, 0, W, H);
+  const x0 = 130, y0 = 500, yTop = 70, lo = 400, hi = 620;
+  const Y = v => y0 - (Math.max(lo, v) - lo) / (hi - lo) * (y0 - yTop);
+  c.font = "24px system-ui, sans-serif"; c.textBaseline = "middle";
+  for (let v = lo; v <= hi; v += 50) {
+    c.strokeStyle = "#e3e7ed"; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, Y(v)); c.lineTo(W - 30, Y(v)); c.stroke();
+    c.fillStyle = "#5b6676"; c.textAlign = "right"; c.fillText(v + "°", x0 - 12, Y(v));
+  }
+  c.strokeStyle = "#1c2430"; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(x0, Y(600)); c.lineTo(W - 30, Y(600)); c.stroke(); c.setLineDash([]);
+  c.fillStyle = "#1c2430"; c.textAlign = "left"; c.fillText("full stretch (end stop)", x0 + 10, Y(600) - 20);
+  const resT = [], resS = [], gw = (W - 30 - x0) / slacks.length;
+  slacks.forEach((slack, i) => {
+    const a = simulate({ slack, method: "travel", percent: tp, frac: 0.85, seed: barSeed + i });
+    const b = simulate({ slack, method: "stretch", percent: sp, frac: 0.85, seed: barSeed + i });
+    resT.push(a.stretch); resS.push(b.stretch);
+    const gx = x0 + gw * i + gw * 0.14, bw = gw * 0.32;
+    c.fillStyle = "#60a5fa"; c.fillRect(gx, Y(a.stretch), bw, y0 - Y(a.stretch));
+    c.fillStyle = "#fb923c"; c.fillRect(gx + bw + 8, Y(b.stretch), bw, y0 - Y(b.stretch));
+    c.fillStyle = "#1c2430"; c.textAlign = "center"; c.font = "22px system-ui, sans-serif";
+    c.fillText(Math.round(a.stretch), gx + bw / 2, Y(a.stretch) - 16);
+    c.fillText(Math.round(b.stretch), gx + bw * 1.5 + 8, Y(b.stretch) - 16);
+    c.fillStyle = "#5b6676"; c.font = "24px system-ui, sans-serif";
+    c.fillText("pull " + (i + 1) + ": slack " + slack + "°", gx + bw + 4, y0 + 30);
+  });
+  c.textAlign = "left"; c.font = "24px system-ui, sans-serif";
+  c.fillStyle = "#60a5fa"; c.fillRect(x0, 566, 30, 30); c.fillStyle = "#1c2430"; c.fillText("counted from the start", x0 + 42, 582);
+  c.fillStyle = "#fb923c"; c.fillRect(x0 + 420, 566, 30, 30); c.fillStyle = "#1c2430"; c.fillText("counted from where the bands start", x0 + 462, 582);
+  const spread = a => Math.round(Math.max(...a) - Math.min(...a));
+  $("barsResult").textContent = "Difference between the strongest and weakest pull: " + spread(resT) +
+    "° counting from the start, " + spread(resS) + "° counting from where the bands start.";
+}
+$("sTravel").oninput = drawBars; $("sStretch").oninput = drawBars;
+$("btnNewSlack").onclick = function () {
+  barSeed += 11; const r = rng(barSeed);
+  slacks = slacks.map(() => Math.round(630 + r() * 110));
+  drawBars();
+};
+
+// ---------------------------------------------------------------------------
+// Part 5: the speed chart
+// ---------------------------------------------------------------------------
+const sc = $("speed").getContext("2d");
+let run = null, shown = 0, running = false;
+
+function drawSpeed() {
+  const c = sc, W = 1640, H = 700, frac = +$("sFrac").value / 100;
+  $("vFrac").textContent = Math.round(frac * 100) + "%";
+  c.clearRect(0, 0, W, H);
+  const x0 = 120, x1 = W - 40, y0 = 600, yTop = 50, maxX = 1400, maxY = 140;
+  const X = v => x0 + v / maxX * (x1 - x0), Y = v => y0 - v / maxY * (y0 - yTop);
+  c.font = "24px system-ui, sans-serif"; c.textBaseline = "middle";
+  for (let v = 0; v <= maxY; v += 20) {
+    c.strokeStyle = "#e3e7ed"; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, Y(v)); c.lineTo(x1, Y(v)); c.stroke();
+    c.fillStyle = "#5b6676"; c.textAlign = "right"; c.fillText(v, x0 - 12, Y(v));
+  }
+  c.textAlign = "center";
+  for (let v = 0; v <= maxX; v += 200) c.fillText(v + "°", X(v), y0 + 26);
+  c.fillText("how far the motors have turned", (x0 + x1) / 2, y0 + 66);
+  c.save(); c.translate(34, (y0 + yTop) / 2); c.rotate(-Math.PI / 2); c.fillText("motor speed (rpm)", 0, 0); c.restore();
+  // real pulls
+  c.strokeStyle = "#b6bfcb"; c.lineWidth = 3;
+  REAL_RPM.forEach(p => { c.beginPath(); p.forEach((v, i) => i ? c.lineTo(X(i * 50), Y(v)) : c.moveTo(X(0), Y(v))); c.stroke(); });
+  c.fillStyle = "#8b98a9"; c.textAlign = "left"; c.fillText("grey: six real pulls from the robot", x0 + 20, yTop + 10);
+  if (!run) return;
+  const steps = run.steps.slice(0, shown), last = steps[steps.length - 1];
+  if (!last) return;
+  // "slowed down" line: frac x fastest so far
+  c.strokeStyle = "#c2410c"; c.lineWidth = 3; c.setLineDash([12, 8]);
+  c.beginPath(); c.moveTo(x0, Y(last.fastest * frac)); c.lineTo(x1, Y(last.fastest * frac)); c.stroke(); c.setLineDash([]);
+  c.fillStyle = "#c2410c"; c.textAlign = "right"; c.fillText("slowed-down line", x1 - 8, Y(last.fastest * frac) - 18);
+  // the model pull
+  c.strokeStyle = "#1c2430"; c.lineWidth = 4; c.beginPath();
+  steps.forEach((s, i) => i ? c.lineTo(X(s.travel), Y(s.rpm)) : c.moveTo(X(s.travel), Y(s.rpm))); c.stroke();
+  // where the bands really started (the model knows; the robot doesn't)
+  if (last.travel >= run.slack) {
+    c.strokeStyle = "#15803d"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(run.slack), yTop + 40); c.lineTo(X(run.slack), y0); c.stroke();
+    c.fillStyle = "#15803d"; c.textAlign = "right"; c.fillText("bands really start", X(run.slack) - 10, y0 - 60);
+  }
+  if (last.load >= 0) {
+    c.strokeStyle = "#c2410c"; c.lineWidth = 3; c.beginPath(); c.moveTo(X(last.load), yTop + 40); c.lineTo(X(last.load), y0); c.stroke();
+    c.fillStyle = "#c2410c"; c.textAlign = "left"; c.fillText("code says: started here", X(last.load) + 10, y0 - 24);
+  }
+}
+$("sFrac").oninput = function () { if (!running) { run = null; $("speedResult").textContent = ""; } drawSpeed(); };
+$("btnRun").onclick = function () {
+  if (running) return;
+  running = true; $("btnRun").disabled = true; $("sFrac").disabled = true;
+  const frac = +$("sFrac").value / 100;
+  const slack = REAL_SLACK[Math.floor(Math.random() * REAL_SLACK.length)];
+  run = simulate({ slack, method: "stretch", percent: 94, frac, seed: Date.now() });
+  shown = 0; $("speedResult").textContent = "Pulling...";
+  play(run, () => { shown++; drawSpeed(); }, () => {
+    running = false; $("btnRun").disabled = false; $("sFrac").disabled = false;
+    const want = Math.round(FULL_STRETCH * 0.94), got = Math.round(run.stretch);
+    let msg;
+    if (run.load < 0) msg = "The code never decided the bands had started, so it pulled to the end stop.";
+    else {
+      const off = Math.round(run.load - run.slack);
+      msg = "The code spotted the start " + (off >= 0 ? off + "° late" : -off + "° early") + ".";
+    }
+    msg += " Wanted " + want + "° of stretch, got " + got + "°. Stopped by: " + run.why + ".";
+    $("speedResult").textContent = msg;
+  });
+};
+
+drawMachine(); drawDial(); drawBars(); drawSpeed();
+drawMachine(); drawDial(); drawBars(); drawSpeed();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

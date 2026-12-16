@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code tour: the robot is four machines</title>
+<meta name="claude:search" content="An interactive map of a VEX IQ robot's code as four machines: wheels, arm, catapult and conveyor. The reader presses buttons to see what each machine does, which controller button triggers it and what the code calls it, then explores where pairs of machines have to work together. It has boxes to write in and a coach that asks follow-up questions. Also called a code tour or explorable explanation.">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<main>
+<div class="nav"><a data-page="index" href="index.html">← All pages</a><a data-page="catapult" href="catapult.html">Next: The catapult →</a></div>
+<div class="kicker">Code tour · page 1 · robot 86000A</div>
+<h1>The robot is four machines</h1>
+<p class="lead">You built one robot. The code sees four machines bolted together: the wheels, the arm, the catapult and the conveyor.
+Each one can do a few things, and each of those things has a name in the code.</p>
+<p>This page is the map. The other pages zoom in on one part at a time.</p>
+<div class="row"><button id="btnClear" class="ghost">Reset this page</button>
+  <span id="clearState" class="saved">Empties the boxes and coach conversations on this page, to start fresh.</span></div>
+<p id="cloudState" class="saved">Your answers are kept in this browser.</p>
+
+<h2><span class="step">1 · See + Try</span>Four machines and what each can do</h2>
+<p>Press a button to see what that machine does. Under the picture you will see which controller button does it, and what the code calls it.</p>
+<canvas id="robot" width="1640" height="640"></canvas>
+<div class="row"><span class="saved">This is a cartoon, drawn from the side. Your robot looks different.</span> <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span></div>
+<div class="verbs" id="verbs"></div>
+<div class="card" id="said">
+  <table>
+    <tr><th>On the controller</th><td id="vButton">Press one of the buttons above.</td></tr>
+    <tr><th>In the code</th><td><code id="vCode">...</code></td></tr>
+    <tr><th>What happens</th><td id="vWhat">...</td></tr>
+  </table>
+</div>
+<p>Try this: put the arm <b>down</b>, then press <b>fire</b>.</p>
+<div class="predict">
+  <p>You built all four. Which one was hardest to get working by itself, and why?</p>
+  <textarea id="q1" data-q="Which machine was hardest to get working by itself, and why?" data-hint="He built and repaired every part. Ask for the mechanism: what exactly went wrong, how he found the cause, and what he changed. Do not guess at the hardware."></textarea>
+</div>
+<div class="predict">
+  <p>With the arm down, the code refuses to fire and beeps. What would happen on the real robot if that check were not there?</p>
+  <textarea id="q2" data-q="Fire with the arm down: what would happen without the check?" data-hint="The catapult swings through the space where the arm rests, so it would hit the arm: a jam, a weak shot or a broken part. Ask how the team first found this out, and why the limit is an angle (200 degrees) and not just up or down."></textarea>
+</div>
+
+<h2><span class="step">2 · Read</span>How the code names things</h2>
+<p>Every action is written as <b>machine</b>, two colons, <b>action</b>. Read the two colons as "'s":</p>
+<pre><span class="tc">arm</span>::<span class="tb">lower</span>();          <span class="cm">// the arm's "lower"</span>
+<span class="tc">catapult</span>::<span class="tb">cock</span>();      <span class="cm">// the catapult's "cock"</span>
+<span class="tc">intake</span>::<span class="tb">start</span>();       <span class="cm">// the conveyor's "start" (the code calls the conveyor "intake")</span>
+<span class="tc">drive</span>::<span class="tb">move</span>(50, 50);   <span class="cm">// the wheels' "move": left side 50%, right side 50%</span></pre>
+<p>The brackets hold what the action needs to know. <code>lower()</code> needs nothing. <code>move(50, 50)</code> needs two speeds.</p>
+<table>
+  <tr><th>Machine</th><th>Name in the code</th><th>Its file</th><th>Some of what it can do</th></tr>
+  <tr><td>Wheels</td><td><code>drive</code></td><td><code>src/subsystems/drive.cpp</code></td><td><code>move</code>, <code>turnTo</code>, <code>forDistance</code></td></tr>
+  <tr><td>Arm</td><td><code>arm</code></td><td><code>src/subsystems/arm.cpp</code></td><td><code>raiseToL4AndHold</code>, <code>lower</code>, <code>startMovingToFiringHeight</code></td></tr>
+  <tr><td>Catapult</td><td><code>catapult</code></td><td><code>src/subsystems/catapult.cpp</code></td><td><code>cock</code>, <code>fire</code>, <code>fireIfArmClear</code></td></tr>
+  <tr><td>Conveyor</td><td><code>intake</code></td><td><code>src/subsystems/intake.cpp</code></td><td><code>start</code>, <code>reverse</code>, <code>stop</code></td></tr>
+</table>
+
+<h2><span class="step">3 · See</span>Where the machines meet</h2>
+<p>Each machine can work perfectly alone and the robot can still fail, because of what happens where two of them meet.
+Pick a pair to see what has to agree.</p>
+<canvas id="map" width="1640" height="560"></canvas>
+<div class="verbs" id="pairs"></div>
+<div class="card"><p id="pairText" style="margin:0">Pick a pair above.</p></div>
+<div class="predict">
+  <p>Which meeting of two machines caused the most trouble this season? What happened, and what did you change?</p>
+  <textarea id="q3" data-q="Which meeting of two machines caused the most trouble? What happened and what did I change?" data-hint="This is the team's own history. Ask what they expected to happen when the two parts were joined, what actually happened, and whether the fix was in the hardware, the code or both."></textarea>
+</div>
+<div class="predict">
+  <p>This map only shows the four machines. What else on the robot do they all depend on, that is not drawn here?</p>
+  <textarea id="q4" data-q="What is missing from this map?" data-hint="Things all four share: the battery (the robot beeps below 75%), the brain and its memory, the sensors, the frame they are bolted to, the driver. Ask how a weak battery would show up differently in each machine."></textarea>
+</div>
+
+<h2><span class="step">4 · See</span>The layers on top</h2>
+<p>The machines are the bottom layer of the code. Buttons almost never talk to a motor directly. They go through layers:</p>
+<div class="layers">
+  <div><b>Buttons</b><span>F Up, R Up, the joysticks</span></div>
+  <div><b>Routines</b><span>recipes that use several machines: the bar shot, the Level 4 steps</span></div>
+  <div><b>Machines</b><span>drive, arm, catapult, intake: what this page is about</span></div>
+  <div><b>Motors and sensors</b><span>the real parts, plugged into the brain's ports</span></div>
+</div>
+<p>On the side sits one file of numbers, <code>include/tuning.h</code>, that all the layers read: speeds, angles, distances and time limits.</p>
+<div class="predict">
+  <p>Why do you think buttons go through routines and machines, instead of telling the motors what to do directly?</p>
+  <textarea id="q5" data-q="Why go through layers instead of straight to the motors?" data-hint="Reasons: the same action is used from many places (a button, a routine, a replay), a fix is made once, safety checks live in one place, and the code reads like the robot. Ask for a case where changing one thing would otherwise have meant changing it in several places."></textarea>
+</div>
+
+<h2><span class="step">5 · Yours</span>Your notes</h2>
+<div class="predict">
+  <p>Questions I still have</p>
+  <textarea id="q6" data-q="Questions I still have" data-hint="Do not answer his questions fully. Pick one and suggest how he could find out himself: an experiment on the robot, a place to look in the code, or something to try on this page."></textarea>
+</div>
+<div class="predict">
+  <p>What I would change, on the robot or in the code</p>
+  <textarea id="q7" data-q="What I would change" data-hint="Ask what he expects the change to do, which other machine it touches, and how he would test whether it worked."></textarea>
+</div>
+<div class="row">
+  <button id="btnSave">Download my notes</button>
+  <button id="btnPrint" class="ghost">Print this page</button>
+  <span id="saveState" class="saved"></span>
+</div>
+<textarea id="notesOut" readonly aria-label="All my notes"></textarea>
+<p id="coachNote" class="saved" hidden>The <b>Talk it over</b> buttons send what you wrote in that box to Claude, and start a short conversation about it.
+The coach asks a couple of questions and then wraps up. It only works online. Each conversation is added to your notes under its box, showing who said what.</p>
+<p class="next"><a data-page="catapult" href="catapult.html">Next page: The catapult →</a></p>
+
+<footer>
+  Code pieces are from branch <code>v3</code> of <code>kcy/otauto3-11</code> as of 15 December 2026. If the robot's code
+  changes, this page does not change with it. The simulations are a JavaScript model, not the robot's own program.
+  Page drafted with Claude; the notes in the boxes are the student's own.
+</footer>
+</main>
+<script>
+// What this page tells the shared code (tour.js) about itself.
+window.TOUR = {
+  id: "machines", title: "The robot is four machines",
+  about: "the four machines on the robot (wheels, arm, catapult, conveyor), what each can do, how the code names them, and where they meet",
+  notesKey: "tour-machines-notes-v1", coachKey: "tour-machines-coach-v1",
+  topic: "the four machines and how they fit together",
+  background: "the code treats the robot as four machines: drive (the wheels), arm (lifts a bag to Level 4), catapult (throws a bag) " +
+    "and intake (the conveyor that pulls bags in). Actions are written machine::action, for example arm::lower(). The catapult will " +
+    "not fire unless the arm is above 200 degrees, because it would hit the arm. Buttons call routines, routines call machines, " +
+    "machines drive motors, and the numbers live in tuning.h. The team found that joining the parts together (integration) was the " +
+    "hardest part of the season: hardware with hardware, hardware with software, and software with software."
+};
+</script>
+<script src="pages.js"></script>
+<script src="tour.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// The four machines and their actions. Each action says which controller
+// button does it (in Semi-Auto), what the code calls it, and what happens.
+// ---------------------------------------------------------------------------
+const COLOR = { drive: "#1d4ed8", arm: "#15803d", catapult: "#c2410c", intake: "#7e22ce" };
+const NAME = { drive: "Wheels", arm: "Arm", catapult: "Catapult", intake: "Conveyor" };
+const VERBS = [
+  { m: "drive", label: "forward", button: "Left joystick forward", code: "drive::move(50, 50);", what: "Both sides of the wheels turn forward at 50%.", go: () => { st.driveV = 1; } },
+  { m: "drive", label: "backward", button: "Left joystick back", code: "drive::move(-50, -50);", what: "Both sides turn backward at 50%.", go: () => { st.driveV = -1; } },
+  { m: "drive", label: "stop", button: "Let go of the joystick", code: "drive::move(0, 0);", what: "The wheels stop.", go: () => { st.driveV = 0; } },
+  { m: "arm", label: "raise", button: "R Up", code: "arm::raiseToL4AndHold();", what: "The arm goes up to Level 4 height, slows near the top, and holds there.", go: () => { st.armGoal = 300; } },
+  { m: "arm", label: "firing height", button: "Hold R Down", code: "arm::startMovingToFiringHeight();", what: "The arm moves to 270°, safely out of the catapult's way.", go: () => { st.armGoal = 270; } },
+  { m: "arm", label: "down", button: "Tap R Down", code: "arm::lower();", what: "The arm goes down until it stops at the bottom.", go: () => { st.armGoal = 0; } },
+  { m: "catapult", label: "cock", button: "F Down, or click the right joystick", code: "catapult::cock();", what: "The motors pull the catapult back until it is ready to fire.", go: () => { st.catGoal = 1; st.bag = true; st.fly = 0; } },
+  { m: "catapult", label: "fire", button: "E Up", code: "catapult::fireIfArmClear();", what: "", go: fire },
+  { m: "intake", label: "on", button: "L Up", code: "intake::start();", what: "The conveyor runs forward and pulls Bean Bags in.", go: () => { st.conv = 1; } },
+  { m: "intake", label: "reverse", button: "Hold L Down", code: "intake::reverse();", what: "The conveyor runs backward and pushes Bean Bags out.", go: () => { st.conv = -1; } },
+  { m: "intake", label: "stop", button: "Let go of L Down", code: "intake::stop();", what: "The conveyor stops.", go: () => { st.conv = 0; } }
+];
+// What the robot is doing right now.
+const st = { x: 0, wheel: 0, driveV: 0, arm: 300, armGoal: 300, cat: 1, catGoal: 1, bag: true, fly: 0, conv: 0, belt: 0, active: "", beep: 0 };
+
+function fire() {
+  const v = VERBS.find(x => x.label === "fire");
+  if (st.arm < 200) {                                     // the same check as catapult::armIsClear()
+    st.beep = 1;
+    v.what = "Nothing moves and the robot beeps: the arm is at " + Math.round(st.arm) + "°, below 200°, so the catapult would hit it.";
+  } else if (st.cat < 0.98) {
+    v.what = "The catapult is not pulled back yet, so there is nothing to throw. Press cock first.";
+  } else {
+    st.cat = 0; st.catGoal = 1; st.fly = 0.001; st.bag = false;
+    v.what = "The catapult lets go, the bag flies, and the catapult starts pulling back again by itself.";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The cartoon
+// ---------------------------------------------------------------------------
+const rc = $("robot").getContext("2d");
+function drawRobot() {
+  const c = rc, W = 1640, H = 640, floor = 540, ox = 300 + st.x;
+  const col = m => st.active === m ? COLOR[m] : "#3b4656";
+  c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round"; c.textBaseline = "middle"; c.textAlign = "center";
+  c.fillStyle = "#e9ecf1"; c.fillRect(40, floor, W - 80, 30);
+  // body
+  c.fillStyle = "#cbd2dc"; c.beginPath(); c.roundRect(ox + 200, floor - 170, 640, 100, 16); c.fill();
+  // wheels
+  [ox + 300, ox + 740].forEach(wx => {
+    c.fillStyle = col("drive"); c.beginPath(); c.arc(wx, floor - 44, 44, 0, 7); c.fill();
+    c.strokeStyle = "#fff"; c.lineWidth = 6; c.beginPath(); c.moveTo(wx, floor - 44);
+    c.lineTo(wx + 34 * Math.cos(st.wheel), floor - 44 + 34 * Math.sin(st.wheel)); c.stroke();
+  });
+  // conveyor: a sloping belt at the front (left)
+  c.strokeStyle = col("intake"); c.lineWidth = 30; c.beginPath(); c.moveTo(ox + 70, floor - 26); c.lineTo(ox + 250, floor - 190); c.stroke();
+  c.strokeStyle = "#fff"; c.lineWidth = 5;
+  for (let k = 0; k < 6; k++) {                           // little bars on the belt that move when it runs
+    const f = ((k + st.belt) % 6 + 6) % 6 / 6, bx = ox + 70 + 180 * f, by = floor - 26 - 164 * f;
+    c.beginPath(); c.moveTo(bx - 9, by - 10); c.lineTo(bx + 9, by + 10); c.stroke();
+  }
+  // catapult: at the back (right), throws to the right
+  const cpx = ox + 760, cpy = floor - 170, cang = (62 - 44 * st.cat) * Math.PI / 180;
+  const ctx2 = cpx - 250 * Math.cos(cang), cty = cpy - 250 * Math.sin(cang);
+  c.strokeStyle = col("catapult"); c.lineWidth = 20; c.beginPath(); c.moveTo(cpx, cpy); c.lineTo(ctx2, cty); c.stroke();
+  if (st.bag && st.cat > 0.05) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(ctx2 - 30, cty - 46, 54, 32, 9); c.fill(); }
+  // arm: pivots at the front; when it is down it lies across the catapult
+  const apx = ox + 290, apy = floor - 176, aang = (4 + st.arm / 300 * 88) * Math.PI / 180;
+  const atx = apx + 360 * Math.cos(aang), aty = apy - 360 * Math.sin(aang);
+  c.strokeStyle = col("arm"); c.lineWidth = 18; c.beginPath(); c.moveTo(apx, apy); c.lineTo(atx, aty); c.stroke();
+  c.save(); c.translate(atx, aty); c.fillStyle = col("arm"); c.fillRect(-36, -8, 72, 14); c.restore();   // the tray
+  // the bag in the air
+  if (st.fly > 0) { const f = st.fly, fx = cpx - 120 + 820 * f, fy = 130 + 760 * (f - 0.35) * (f - 0.35);
+    c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(fx, fy, 54, 32, 9); c.fill(); }
+  // labels
+  c.font = "600 26px system-ui, sans-serif";
+  c.fillStyle = col("intake"); c.fillText("conveyor", ox + 70, floor + 62);
+  c.fillStyle = col("arm"); c.fillText("arm " + Math.round(st.arm) + "\u00b0", ox + 290, floor + 62);
+  c.fillStyle = col("drive"); c.fillText("wheels", ox + 520, floor + 62);
+  c.fillStyle = col("catapult"); c.fillText("catapult", ox + 770, floor + 62);
+  if (st.beep > 0) { c.fillStyle = "#dc2626"; c.font = "600 40px system-ui, sans-serif"; c.fillText("BEEP: arm in the way", W / 2, 70); }
+}
+// One loop moves everything a little toward where it was told to go.
+let lastT = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000) / slow; lastT = now;
+  st.x = Math.max(-200, Math.min(520, st.x + st.driveV * 160 * dt)); st.wheel += st.driveV * 160 * dt / 44;
+  if (st.x <= -200 || st.x >= 520) st.driveV = 0;         // the cartoon's wall
+  const up = st.armGoal > st.arm, rate = up && st.arm > 220 ? 100 : 250;   // the real arm also slows above 220 on the way up
+  st.arm += Math.max(-rate * dt, Math.min(rate * dt, st.armGoal - st.arm));
+  st.cat += Math.max(-9 * dt, Math.min(0.4 * dt, st.catGoal - st.cat));
+  if (st.cat > 0.98 && st.fly === 0) st.bag = true;
+  if (st.fly > 0) { st.fly += dt / 0.7; if (st.fly >= 1) st.fly = 0; }
+  st.belt += st.conv * 5 * dt;
+  if (st.beep > 0) st.beep = Math.max(0, st.beep - dt / 1.2);
+  drawRobot(); requestAnimationFrame(tick);
+}
+// The buttons, grouped by machine
+Object.keys(NAME).forEach(m => {
+  const group = document.createElement("div"); group.className = "vgroup";
+  const title = document.createElement("b"); title.textContent = NAME[m]; title.style.color = COLOR[m]; group.appendChild(title);
+  VERBS.filter(v => v.m === m).forEach(v => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = v.label; b.style.borderColor = COLOR[m]; b.style.color = COLOR[m];
+    b.onclick = function () { st.active = m; v.go();
+      $("vButton").textContent = v.button; $("vCode").textContent = v.code; $("vWhat").textContent = v.what; };
+    group.appendChild(b);
+  });
+  $("verbs").appendChild(group);
+});
+
+// ---------------------------------------------------------------------------
+// Part 3: where the machines meet
+// ---------------------------------------------------------------------------
+const PAIRS = [
+  { a: "arm", b: "catapult", text: "The catapult swings through the space where the arm rests. The code will not fire unless the arm is above 200°. When the robot starts up, the catapult pulls all the way back so the arm can settle into its starting spot." },
+  { a: "drive", b: "catapult", text: "A shot fired while the robot is moving lands in a different place each time. So the bar shot parks against the bar and waits 600 ms, until the robot is still, before it fires." },
+  { a: "intake", b: "catapult", text: "The conveyor loads the bag that the catapult throws. The bar shot stops the conveyor just before it fires." },
+  { a: "drive", b: "intake", text: "The wheels have to bring the conveyor to the bag you want and only that bag. At Y1 the middle bag sits about 3 inches away, and on 15 December the robot kept picking it up as well." },
+  { a: "drive", b: "arm", text: "The arm can only put a bag on Level 4 if the wheels have put the robot in the right spot first. The arm slows down near the top so the bag is set down gently and does not push the bags already there." },
+  { a: "arm", b: "intake", text: "Claude does not know how a bag gets from the conveyor onto the arm on your robot. You do: write it in the box below." }
+];
+const NODE = { arm: [420, 130], catapult: [1220, 130], drive: [420, 430], intake: [1220, 430] };
+const mc = $("map").getContext("2d");
+let pick = -1;
+function drawMap() {
+  const c = mc; c.clearRect(0, 0, 1640, 560); c.lineCap = "round"; c.textAlign = "center"; c.textBaseline = "middle";
+  PAIRS.forEach((p, i) => { const A = NODE[p.a], B = NODE[p.b];
+    c.strokeStyle = i === pick ? "#1c2430" : "#cbd2dc"; c.lineWidth = i === pick ? 12 : 6;
+    c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); });
+  Object.keys(NODE).forEach(m => { const [x, y] = NODE[m];
+    c.fillStyle = COLOR[m]; c.beginPath(); c.roundRect(x - 170, y - 54, 340, 108, 18); c.fill();
+    c.fillStyle = "#fff"; c.font = "600 38px system-ui, sans-serif"; c.fillText(NAME[m], x, y); });
+}
+PAIRS.forEach((p, i) => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = NAME[p.a] + " + " + NAME[p.b];
+  b.onclick = function () { pick = i; drawMap(); $("pairText").textContent = p.text;
+    document.querySelectorAll("#pairs button").forEach((x, k) => x.classList.toggle("on", k === i)); };
+  $("pairs").appendChild(b);
+});
+drawMap(); requestAnimationFrame(tick);
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

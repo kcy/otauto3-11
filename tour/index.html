@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code tour: how our robot's code works</title>
+<meta name="claude:search" content="The contents page of a code tour for a VEX IQ robot, team 86000A. It lists interactive lessons on how the robot's code works: the four machines, the catapult, the arm and the bar shot, with more planned. The reader picks a page to open. Also called a table of contents or lesson index.">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<main>
+<div class="kicker">Code tour · robot 86000A</div>
+<h1>How our robot's code works</h1>
+<p class="lead">You built the robot. These pages take its code apart the same way: one machine at a time, starting from what you already know.</p>
+<p>Each page has things to press, numbers to change and boxes to write your ideas in. Start with page 1, then go in any order you like.</p>
+
+<h2>Pages</h2>
+<div class="toc" id="toc"></div>
+
+<h2>Still to come</h2>
+<div class="toc">
+  <div class="soon"><b>A button's journey</b> · from pressing F Up to the motors turning</div>
+  <div class="soon"><b>Numbers live in one place</b> · the tuning file as a control panel</div>
+  <div class="soon"><b>Where the bag lands</b> · the arc of a shot, the step and the pad</div>
+  <div class="soon"><b>Recording a drive</b> · how Teach Mode remembers and replays</div>
+  <div class="soon"><b>Where am I?</b> · working out position from wheel turns and heading</div>
+  <div class="soon"><b>The squeeze at Y1</b> · why the middle bag gets picked up too</div>
+</div>
+
+<h2>About your notes</h2>
+<p>What you write in the boxes is saved as you type. Each page has a button to copy or download your notes, with the date on them,
+so you can keep them together in one file for your notebook.</p>
+
+<footer>
+  The pages describe branch <code>v3</code> of <code>kcy/otauto3-11</code> as of 15 December 2026. The simulations are models, not the robot's own program.
+  Pages drafted with Claude; the notes in the boxes are the student's own.
+</footer>
+</main>
+<script src="pages.js"></script>
+<script>
+"use strict";
+// Build the list of pages from pages.js.
+TOUR_PAGES.filter(p => p.id !== "index").forEach((p, i) => {
+  const href = tourLink(p.id);
+  if (href === "#") return;                                // no address yet
+  const a = document.createElement("a"), b = document.createElement("b"), s = document.createElement("span");
+  a.href = href; b.textContent = (i + 1) + ". " + p.title; s.textContent = p.about;
+  a.append(b, s); document.getElementById("toc").appendChild(a);
+});
+</script>
+</body>
+</html>

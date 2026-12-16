@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code tour: the bar shot</title>
+<meta name="claude:search" content="An interactive lesson about the bar shot routine on a VEX IQ robot: reverse to a bar, slow down, press against it, fire the catapult. The reader runs a side-view simulation, tunes the slow-down distance and settle time, tries failure cases such as a blocked robot or a blind sensor, and reads simple Python-style code beside the real C++. It has boxes for predictions and a coach that asks follow-up questions. Also called a code tour or explorable explanation.">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body>
+<main>
+<div class="nav"><a data-page="index" href="index.html">← All pages</a></div>
+<div class="kicker">Code tour · page 4 · robot 86000A</div>
+<h1>The bar shot: one button, four steps</h1>
+<p class="lead">You know how to do this by hand: back up to the bar, get steady, fire. The <b>F Up</b> button does the same thing
+on its own. This page is about how a routine is built from steps, and what it does when a step goes wrong.</p>
+<p>It is the first place where two of your machines have to work together: the wheels and the catapult.</p>
+<div class="row"><button id="btnClear" class="ghost">Reset this page</button>
+  <span id="clearState" class="saved">Empties the boxes and coach conversations on this page, to start fresh.</span></div>
+<p id="cloudState" class="saved">Your answers are kept in this browser.</p>
+
+<h2><span class="step">1 · See</span>What the robot does</h2>
+<p>The robot is drawn from the side. Its back faces the bar, and the back distance sensor measures how far away the bar is.</p>
+<canvas id="scene" width="1640" height="600"></canvas>
+<div class="row">
+  <button id="btnGo">Press F Up</button>
+  <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span>
+  <span class="saved">This is a cartoon, drawn from the side.</span>
+</div>
+<div class="read">
+  <div><span>Step</span><b id="rStep">waiting</b></div>
+  <div><span>Back sensor</span><b id="rDist">900 mm</b></div>
+  <div><span>Wheel speed</span><b id="rSpeed">0%</b></div>
+  <div><span>Time</span><b id="rTime">0.00 s</b></div>
+</div>
+<div class="predict">
+  <p>You have done this by hand many times. What do you do just before you fire, and why?</p>
+  <textarea id="q1" data-q="By hand: what do I do just before I fire, and why?" data-hint="He knows this better than you. Likely: stop, get square and steady against the bar. Ask what goes wrong with the shot when he skips that, and how he can tell."></textarea>
+</div>
+
+<h2><span class="step">2 · Read</span>The recipe</h2>
+<p>A routine is a recipe: do a step, wait for something, do the next step. Here it is in Python style.</p>
+<pre>def bar_shot():
+    <span class="ta">drive(fast, backward)</span>
+    <span class="ta">wait_until(back_sensor() &lt;= 200)</span>     <span class="cm"># millimetres from the bar</span>
+
+    <span class="tb">drive(slow, backward)</span>
+    <span class="tb">wait_until(at_the_bar)</span>
+
+    <span class="tc">drive(gentle_push, backward)</span>
+    <span class="tc">wait(0.6)</span>                             <span class="cm"># seconds, to stop rocking</span>
+
+    <span class="td">fire()</span></pre>
+<div class="key">
+  <span class="ka">1. Fast</span><span class="kb">2. Slow</span><span class="kc">3. Press</span><span class="kd">4. Fire</span>
+</div>
+<p>Why park at the bar at all? A shot fired while the robot is moving lands somewhere different when its speed, position or angle
+is a little different. Against the bar, all three are the same every time.</p>
+<div class="predict">
+  <p>Why does the recipe slow down before the bar, instead of driving in fast and stopping?</p>
+  <textarea id="q2" data-q="Why slow down before the bar?" data-hint="A hard hit makes the robot bounce and rock, and could knock parts loose; a gentle arrival is steadier. The cost is time. Push on the trade-off: how early is too early?"></textarea>
+</div>
+<div class="predict">
+  <p>Predict before you try it: if the wait at the bar is very short, what happens to the shot? If it is very long, what do you lose?</p>
+  <textarea id="q3" data-q="Short wait or long wait at the bar: what happens?" data-hint="Short: the robot is still rocking when it fires, so shots scatter. Long: each trip takes longer, so fewer trips in a 60 second match."></textarea>
+</div>
+
+<h2><span class="step">3 · Try</span>Tune two numbers</h2>
+<p>Change where the robot slows down and how long it waits at the bar. Run it and the table keeps your last six runs, so you can compare.</p>
+<canvas id="trace" width="1640" height="610"></canvas>
+<p>The background colour shows which step the robot is in. They are the same colours as the recipe:</p>
+<div class="key">
+  <span class="ka">1. Fast: reversing toward the bar</span><span class="kb">2. Slow: creeping the last part</span>
+  <span class="kc">3. Press: waiting against the bar</span><span class="kd">4. Fire: the shot has gone</span>
+</div>
+<p>The <b>black line</b> is how fast the robot is moving. The <b style="color:#dc2626">red line</b> is how much it is rocking after it hits the bar.
+A good shot fires after the red line has dropped close to zero.</p>
+<div class="row">
+  <label class="slider">Slow down when the sensor reads <b id="vSlow">200 mm</b>
+    <input type="range" id="sSlow" min="80" max="500" step="10" value="200"></label>
+  <label class="slider">Wait at the bar for <b id="vSettle">600 ms</b>
+    <input type="range" id="sSettle" min="0" max="1000" step="50" value="600"></label>
+</div>
+<div class="row"><button id="btnTry">Run it</button> <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span> <span id="tryResult" class="result"></span></div>
+<table class="log" id="log">
+  <tr><th>Slow down at</th><th>Wait</th><th>Speed when it hit the bar</th><th>Rocking left when it fired</th><th>Button to fire</th></tr>
+</table>
+<div class="model">This is a model. The driving follows the same steps as the robot's code, but the rocking is made up to show the idea.
+On the real robot, your slow-motion videos are the way to see how long it rocks.</div>
+<p>On 13 December you changed the wait on the real robot from 200 ms to 600 ms.</p>
+<div class="predict">
+  <p>Which settings would you choose? What did you give up to get them?</p>
+  <textarea id="q4" data-q="Which settings would I choose, and what did I give up?" data-hint="It is a trade-off between a steady shot and a fast trip. Ask him to put a number on the cost: how many seconds per trip, and what that adds up to over a 60 second match."></textarea>
+</div>
+
+<h2><span class="step">4 · Predict + Try</span>When a step goes wrong</h2>
+<div class="predict">
+  <p>Predict first: something is in the way and the robot never reaches the bar. What should the code do? What should it never do?</p>
+  <textarea id="q5" data-q="Something is in the way: what should the code do?" data-hint="It should give up after a time limit, not fire, stop the wheels and hand control back to the driver. It should never fire from the wrong place or keep pushing forever."></textarea>
+</div>
+<p>Pick a problem, then run it and watch what the code decides.</p>
+<div class="scen" id="scen">
+  <label><input type="radio" name="sc" value="normal" checked> Nothing goes wrong</label>
+  <label><input type="radio" name="sc" value="arm"> The arm is down, in the catapult's way</label>
+  <label><input type="radio" name="sc" value="block400"> A bag on the floor stops the wheels 400 mm from the bar (too low for the sensor to see)</label>
+  <label><input type="radio" name="sc" value="block150"> A bag on the floor stops the wheels 150 mm from the bar (too low for the sensor to see)</label>
+  <label><input type="radio" name="sc" value="tall"> Another robot is parked 300 mm in front of the bar, where the sensor can see it</label>
+  <label><input type="radio" name="sc" value="blind"> The back sensor sees nothing (it reads 9999)</label>
+  <label><input type="radio" name="sc" value="cancel"> The driver cancels with the joystick after half a second</label>
+</div>
+<canvas id="scene2" width="1640" height="600"></canvas>
+<div class="row"><button id="btnScen">Press F Up</button> <span class="pick">Speed:
+    <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span></div>
+<div id="scenResult" class="result"></div>
+<p>Every routine ends by reporting one of four results: <code>Done</code>, <code>Cancelled</code>, <code>TimedOut</code> or <code>NotReady</code>.</p>
+<div class="predict">
+  <p>Two of these problems fool the code into firing from the wrong place. Which two, and how could the code tell the difference?</p>
+  <textarea id="q6" data-q="Two problems fooled the code into firing. Which, and how could it tell the difference?" data-hint="First: stopped 150 mm short by something low. In the slow step, stopped wheels count as being at the bar. Second: another robot in front of the bar. The sensor cannot tell a robot from the bar. Possible fixes: count wheel turns to know roughly how far it has gone, require both the sensor and the wheels to agree, or check the heading. Then push: what does each fix do when the sensor or the wheel count is the thing that is wrong?"></textarea>
+</div>
+<div class="predict">
+  <p>When the sensor sees nothing, the robot pushes into the bar at full speed until the time limit. What would you change?</p>
+  <textarea id="q7" data-q="Sensor sees nothing: what would I change?" data-hint="The fast step only trusts the sensor. Options: also watch for stopped wheels in the fast step, use a shorter time limit, or count wheel turns as a backup. Ask what each fix could get wrong."></textarea>
+</div>
+
+<h2><span class="step">5 · Read</span>From the recipe to the real code</h2>
+<p>The real routine is the same four steps, plus the checks you just tried. The colours match.</p>
+<div class="tabs">
+  <button id="tabSimple" class="on">Simple (Python style)</button>
+  <button id="tabReal">Real (C++ on the robot)</button>
+</div>
+<div id="paneSimple">
+<pre>def bar_shot():
+    if not arm_is_clear():
+        beep()
+        return "NotReady"
+
+    <span class="ta">drive(-86, -100)</span>                          <span class="cm"># left, right: fast, backward</span>
+    <span class="ta">result = wait_until(close_to_the_bar, limit=3)</span>
+    if result != "Done":
+        return result                         <span class="cm"># cancelled or timed out: don't fire</span>
+
+    <span class="tb">drive(-35, -40)</span>                           <span class="cm"># slow</span>
+    <span class="tb">result = wait_until(at_the_bar, limit=3)</span>
+    if result != "Done":
+        return result
+
+    <span class="tc">drive(-20, -20)</span>                           <span class="cm"># gentle push</span>
+    <span class="tc">result = wait(0.6)</span>
+    if result != "Done":
+        return result
+
+    if not arm_is_clear():                    <span class="cm"># check again</span>
+        beep()
+        return "NotReady"
+
+    intake_stop()
+    <span class="td">fire()</span>
+    return "Done"</pre>
+</div>
+<div id="paneReal" hidden>
+<p>Copied from <code>src/routines/bar_shot.cpp</code>. Lines marked <code>// ...</code> are left out to keep it short.</p>
+<pre>Result barShot() {
+  <span class="cm">// Safety check before anything moves: the arm must be clear of the catapult</span>
+  if (!catapult::armIsClear()) {
+    Brain.playNote(3, 1, 300); <span class="cm">// low beep: "not allowed"</span>
+    return Result::NotReady;
+  }
+  <span class="cm">// ...</span>
+  DriveTakeover takeover;
+
+  <span class="cm">// 1. Fast: reverse until we are close to the bar</span>
+  <span class="ta">drive::move(tuning::barReverseLeft, tuning::barReverseRight);</span>
+  <span class="ta">Result r = waitUntil(closeToTheBar, tuning::shuttleLegTimeoutMs);</span>
+  if (r != Result::Done) {
+    return r; <span class="cm">// cancelled or timed out: don't fire</span>
+  }
+
+  <span class="cm">// 2. Slow: creep until we are at the bar</span>
+  <span class="tb">drive::move(tuning::barSlowLeft, tuning::barSlowRight);</span>
+  <span class="cm">// ...</span>
+  <span class="tb">r = waitUntil(atTheBar, tuning::shuttleLegTimeoutMs);</span>
+  if (r != Result::Done) {
+    return r;
+  }
+
+  <span class="cm">// 3. Press: hold lightly against the bar until the robot is still</span>
+  <span class="tc">drive::move(tuning::barPressLeft, tuning::barPressRight);</span>
+  <span class="tc">r = waitFor(tuning::barSettleMs);</span>
+  if (r != Result::Done) {
+    return r;
+  }
+
+  <span class="cm">// Check the arm again: it may have still been moving when we started</span>
+  if (!catapult::armIsClear()) {
+    Brain.playNote(3, 1, 300);
+    return Result::NotReady;
+  }
+
+  <span class="cm">// 4. Fire ...</span>
+  recordShotFired("bar", latestReading, readingBefore);
+  intake::stop();
+  <span class="td">catapult::releaseAndStartCocking(tuning::barReleaseMs);</span>
+
+  return Result::Done;
+}</pre>
+<pre><span class="cm">// true once the robot is at the bar: the back sensor reads
+// tuning::barContactDis or less, or the bar has stopped both wheels.</span>
+bool atTheBar() {
+  readingBefore = latestReading;
+  latestReading = backDistance.objectDistance(mm);
+  if (latestReading &lt;= tuning::barContactDis) {
+    return true;
+  }
+  bool wheelsStopped =
+      fabs(leftDrive.velocity(rpm)) &lt; tuning::barStalledRpm &amp;&amp;
+      fabs(rightDrive.velocity(rpm)) &lt; tuning::barStalledRpm;
+  return wheelsStopped &amp;&amp; timer::system() - slowStarted &gt; 300;
+}</pre>
+</div>
+
+<h3>Same idea, two sets of names</h3>
+<table>
+  <tr><th>Simple</th><th>Real code</th><th>What it is</th></tr>
+  <tr><td><code>drive(left, right)</code></td><td><code>drive::move(left, right)</code></td><td>Set the wheel speeds, in percent. Negative is backward.</td></tr>
+  <tr><td><code>close_to_the_bar</code></td><td><code>closeToTheBar()</code></td><td>The back sensor reads <code>tuning::barSlowDownDis</code> (200 mm) or less</td></tr>
+  <tr><td><code>at_the_bar</code></td><td><code>atTheBar()</code></td><td>The sensor reads <code>tuning::barContactDis</code> (65 mm) or less, or both wheels have stopped</td></tr>
+  <tr><td><code>wait_until(..., limit=3)</code></td><td><code>waitUntil(..., tuning::shuttleLegTimeoutMs)</code></td><td>Wait for something, but give up after 3 seconds or if the driver cancels</td></tr>
+  <tr><td><code>wait(0.6)</code></td><td><code>waitFor(tuning::barSettleMs)</code></td><td>Wait 600 ms, unless the driver cancels</td></tr>
+  <tr><td><code>fire()</code></td><td><code>catapult::releaseAndStartCocking(...)</code></td><td>Let go of the catapult and start pulling it back again</td></tr>
+  <tr><td><code>"Done"</code>, <code>"NotReady"</code></td><td><code>Result::Done</code>, <code>Result::NotReady</code></td><td>How the routine reports what happened</td></tr>
+</table>
+<p>The left and right speeds in the fast step are different on purpose (−86 and −100). The code's notes say the difference holds the robot against the wall.</p>
+
+<h2><span class="step">6 · See</span>Where the machines meet</h2>
+<p>This one routine touches five parts of the robot. Each line is a place where two parts have to agree:</p>
+<table>
+  <tr><th>Part</th><th>What the routine needs from it</th></tr>
+  <tr><td>Arm</td><td>Out of the catapult's way. Checked twice: at the start, and again just before firing, because the arm may still have been moving.</td></tr>
+  <tr><td>Wheels</td><td>Taken over from the joysticks while the routine runs, and given back at the end however it ends.</td></tr>
+  <tr><td>Back sensor</td><td>Tells the wheels when to slow down and when the robot has arrived.</td></tr>
+  <tr><td>Intake</td><td>Stopped just before the shot.</td></tr>
+  <tr><td>Catapult</td><td>Cocked and ready before the button is pressed.</td></tr>
+</table>
+<div class="predict">
+  <p>Which of these meetings between two parts has caused you the most trouble on the real robot? What happened?</p>
+  <textarea id="q8" data-q="Which meeting of two parts caused the most trouble, and what happened?" data-hint="He knows the history. The code stops the intake before firing and checks the arm twice; you do not know why the intake is stopped, so ask him. Push for the mechanism: what exactly touches or interferes with what, and how would he prove it?"></textarea>
+</div>
+
+<h2><span class="step">7 · Yours</span>Your notes</h2>
+<div class="predict">
+  <p>Questions I still have</p>
+  <textarea id="q9" data-q="Questions I still have" data-hint="Do not answer his questions fully. Pick one and suggest how he could find out himself: an experiment on the robot, a place to look in the code, or something to try on this page."></textarea>
+</div>
+<div class="predict">
+  <p>What I would change, on the robot or in the code</p>
+  <textarea id="q10" data-q="What I would change" data-hint="Ask what he expects the change to do, what it could break elsewhere on the robot, and how he would test whether it worked."></textarea>
+</div>
+<div class="row">
+  <button id="btnSave">Download my notes</button>
+  <button id="btnPrint" class="ghost">Print this page</button>
+  <span id="saveState" class="saved"></span>
+</div>
+<textarea id="notesOut" readonly aria-label="All my notes"></textarea>
+<p id="coachNote" class="saved" hidden>The <b>Talk it over</b> buttons send what you wrote in that box to Claude, and start a short conversation about it.
+The coach asks a couple of questions and then wraps up. It only works online. The conversation is not part of your notes.</p>
+
+<p class="next"><a data-page="index" href="index.html">← Back to all pages</a></p>
+
+<footer>
+  Code pieces are from branch <code>v3</code> of <code>kcy/otauto3-11</code> as of 15 December 2026. If the robot's code
+  changes, this page does not change with it. The simulations are a JavaScript model, not the robot's own program.
+  Page drafted with Claude; the notes in the boxes are the student's own.
+</footer>
+</main>
+
+<script>
+// What this page tells the shared code (tour.js) about itself.
+window.TOUR = {
+  id: "bar-shot", title: "The bar shot",
+  about: "one button, four steps: reverse to the bar, slow down, press, fire, and what the code does when a step goes wrong",
+  notesKey: "tour-barshot-notes-v1", coachKey: "tour-barshot-coach-v1",
+  topic: "the bar shot routine",
+  background: "the bar shot is one button (F Up). The robot reverses fast along the wall toward a low bar, slows down when its back " +
+    "distance sensor reads 200 mm, creeps until it is at the bar (sensor reads 65 mm or less, or both wheels have stopped), pushes " +
+    "lightly against the bar for 600 ms so it stops rocking, then fires the catapult. Each wait gives up after 3 seconds and the " +
+    "driver can cancel with the joystick; if either happens it does not fire. It also refuses to start if the arm is in the " +
+    "catapult's way. The settle time was changed from 200 ms to 600 ms during testing on 13 December. A match is 60 seconds."
+};
+</script>
+<script src="pages.js"></script>
+<script src="tour.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// The model. The driving follows the same steps as barShot() in the robot's
+// code. Distances are what the back sensor would read (mm). The robot touches
+// the bar when the sensor reads about 60. The "rocking" after it hits the bar
+// is made up: bigger for a harder hit, fading away over a few tenths of a second.
+// ---------------------------------------------------------------------------
+const START = 900, TOUCH = 60, CONTACT = 65, FULL_MM_S = 800, LIMIT = 3000;
+const SPEED = { fast: 93, slow: 37, press: 20 };          // percent (the code uses a slightly different left and right)
+const STEP_NAME = { fast: "1. Fast", slow: "2. Slow", press: "3. Press", fired: "4. Fire", over: "stopped", waiting: "waiting" };
+
+function idle() { return { t: 0, x: START, reading: START, v: 0, cmd: 0, phase: "waiting", rock: 0, env: 0, fired: 0, stopX: TOUCH, sc: "normal" }; }
+
+// o.slowDis (mm), o.settle (ms), o.sc: normal | arm | block400 | block150 | tall | blind | cancel
+function simulate(o) {
+  const sc = o.sc || "normal", steps = [];
+  if (sc === "arm") { const s = idle(); s.sc = sc; s.phase = "over"; return { steps: [s], result: "NotReady", fired: false }; }
+  // Where the robot physically stops (as distance from the bar), and what the sensor is looking at.
+  const stopX = sc === "block400" ? 400 : sc === "block150" ? 150 : sc === "tall" ? 300 : TOUCH;
+  const seen = sc === "tall" ? 300 - TOUCH : 0;           // a tall thing in front of the bar hides the bar
+  let t = 0, x = START, v = 0, phase = "fast", phaseStart = 0, hit = false, hitT = 0, amp = 0, hitSpeed = 0;
+  let result = "", fireT = -1, rockAtFire = 0, endAt = -1;
+  while (true) {
+    const cmd = phase in SPEED ? SPEED[phase] : 0;
+    v += (cmd / 100 * FULL_MM_S - v) * 10 / 150;           // the wheels take a moment to change speed
+    if (hit) v = 0;
+    x -= v * 0.01;
+    if (!hit && x <= stopX) { hit = true; hitT = t; hitSpeed = v; amp = v / FULL_MM_S * 100; x = stopX; v = 0; }
+    t += 10;
+    const env = hit ? amp * Math.exp(-(t - hitT) / 200) : 0;
+    const rock = env * Math.cos((t - hitT) / 45);
+    const reading = sc === "blind" ? 9999 : Math.round(x - seen);
+    if (phase === "fast") {
+      if (reading <= o.slowDis) { phase = "slow"; phaseStart = t; }
+      else if (sc === "cancel" && t >= 500) { result = "Cancelled"; phase = "over"; }
+      else if (t - phaseStart >= LIMIT) { result = "TimedOut"; phase = "over"; }
+    } else if (phase === "slow") {
+      if (reading <= CONTACT || (hit && t - phaseStart > 300)) { phase = "press"; phaseStart = t; }
+      else if (t - phaseStart >= LIMIT) { result = "TimedOut"; phase = "over"; }
+    } else if (phase === "press") {
+      if (t - phaseStart >= o.settle) { phase = "fired"; result = "Done"; fireT = t; rockAtFire = hit ? env : v / FULL_MM_S * 100; }   // not stopped yet counts as rocking
+    }
+    if ((phase === "fired" || phase === "over") && endAt < 0) endAt = t + 700;   // keep going a little, to show the ending
+    steps.push({ t, x, reading, v, cmd: phase in SPEED ? SPEED[phase] : 0, phase, rock, env, stopX, sc, fired: fireT < 0 ? 0 : Math.min(1, (t - fireT) / 600) });
+    if (endAt > 0 && t >= endAt) break;
+  }
+  return { steps, result, fired: fireT >= 0, fireT, hitSpeed, rockAtFire, shortBy: stopX - TOUCH };
+}
+
+// ---------------------------------------------------------------------------
+// The side view
+// ---------------------------------------------------------------------------
+const sc1 = $("scene").getContext("2d"), sc2 = $("scene2").getContext("2d");
+function drawScene(c, s) {
+  const W = 1640, H = 600, floor = 480, barX = 1440;
+  c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round"; c.textBaseline = "middle";
+  c.fillStyle = "#e9ecf1"; c.fillRect(40, floor, W - 80, 30);
+  c.fillStyle = "#1c2430"; c.fillRect(barX, floor - 46, 44, 46);                         // the bar
+  c.fillStyle = "#5b6676"; c.font = "26px system-ui, sans-serif"; c.textAlign = "center";
+  c.fillText("bar", barX + 22, floor + 56);
+  const back = barX - (s.x - TOUCH);                                                     // the robot's back edge
+  // things in the way
+  if (s.sc === "block400" || s.sc === "block150") {
+    const ox = barX - (s.stopX - TOUCH);
+    c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(ox - 6, floor - 26, 70, 26, 8); c.fill();
+    c.fillStyle = "#5b6676"; c.fillText("bag on the floor", ox + 30, floor + 92);
+  }
+  if (s.sc === "tall") {
+    const ox = barX - (s.stopX - TOUCH);
+    c.fillStyle = "#9aa5b4"; c.beginPath(); c.roundRect(ox, floor - 150, 180, 140, 10); c.fill();
+    c.fillStyle = "#5b6676"; c.fillText("another robot", ox + 90, floor + 56);
+  }
+  // sensor beam
+  const sy = floor - 95;
+  if (s.sc !== "blind") {
+    const hitX = s.sc === "tall" ? barX - (s.stopX - TOUCH) : barX;
+    if (hitX - back > 8) {
+      c.strokeStyle = "#c2410c"; c.lineWidth = 4; c.setLineDash([14, 10]);
+      c.beginPath(); c.moveTo(back + 4, sy); c.lineTo(hitX, sy); c.stroke(); c.setLineDash([]);
+    }
+  }
+  c.fillStyle = "#c2410c"; c.font = "600 28px system-ui, sans-serif"; c.textAlign = "center";
+  c.fillText("sensor reads " + s.reading + (s.reading === 9999 ? "" : " mm"), Math.min(back + 190, W - 200), sy - 120);
+  // robot: rocks a little about its back wheel after it hits something
+  c.save(); c.translate(back - 70, floor); c.rotate(s.rock * 0.0016); c.translate(-(back - 70), -floor);
+  c.fillStyle = "#334155"; c.beginPath(); c.roundRect(back - 330, floor - 150, 330, 110, 14); c.fill();
+  c.fillStyle = "#c2410c"; c.fillRect(back - 10, sy - 14, 14, 28);                       // the back sensor
+  c.fillStyle = "#1c2430";
+  [back - 70, back - 262].forEach(wx => { c.beginPath(); c.arc(wx, floor - 30, 30, 0, 7); c.fill(); });
+  // catapult on top: throws toward the bar
+  const px = back - 90, py = floor - 150, L = 190, ang = (s.fired > 0 ? 62 : 18) * Math.PI / 180;
+  const tx = px - L * Math.cos(ang), ty = py - L * Math.sin(ang);
+  c.strokeStyle = "#1c2430"; c.lineWidth = 16; c.beginPath(); c.moveTo(px, py); c.lineTo(tx, ty); c.stroke();
+  if (s.fired === 0) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(tx - 28, ty - 44, 50, 30, 9); c.fill(); }
+  if (s.sc === "arm") {                                                                  // the lifting arm, down across the catapult
+    c.strokeStyle = "#dc2626"; c.lineWidth = 14; c.beginPath(); c.moveTo(back - 320, py - 90); c.lineTo(back - 30, py - 60); c.stroke();
+    c.fillStyle = "#dc2626"; c.font = "600 26px system-ui, sans-serif"; c.fillText("arm in the way", back - 175, py - 130);
+  }
+  c.restore();
+  if (s.fired > 0) {                                                                     // the bag in the air
+    const f = s.fired, fx = back - 150 + 760 * f, fy = 120 + 700 * (f - 0.35) * (f - 0.35);
+    c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(fx, fy, 50, 30, 9); c.fill();
+  }
+  c.textAlign = "left";
+}
+function readouts(s) {
+  $("rStep").textContent = STEP_NAME[s.phase] || s.phase;
+  $("rDist").textContent = s.reading + (s.reading === 9999 ? "" : " mm");
+  $("rSpeed").textContent = (s.cmd ? "-" : "") + s.cmd + "%";
+  $("rTime").textContent = (s.t / 1000).toFixed(2) + " s";
+}
+
+$("btnGo").onclick = function () {
+  const b = this; b.disabled = true;
+  const sim = simulate({ slowDis: 200, settle: 600, sc: "normal" });
+  play(sim, s => { drawScene(sc1, s); readouts(s); }, () => { b.disabled = false; });
+};
+
+// ---------------------------------------------------------------------------
+// Part 3: tune two numbers
+// ---------------------------------------------------------------------------
+const tc = $("trace").getContext("2d");
+let trace = null, traceShown = 0;
+const BAND = { fast: "#ffedd5", slow: "#dbeafe", press: "#dcfce7", fired: "#f3e8ff" };
+function showSliders() { $("vSlow").textContent = $("sSlow").value + " mm"; $("vSettle").textContent = $("sSettle").value + " ms"; }
+$("sSlow").oninput = showSliders; $("sSettle").oninput = showSliders;
+
+function drawTrace() {
+  const c = tc, W = 1640, H = 610, x0 = 120, x1 = W - 40, y0 = 460, yTop = 64, maxT = 4500;
+  const X = t => x0 + t / maxT * (x1 - x0), Y = v => y0 - v / 100 * (y0 - yTop);
+  c.clearRect(0, 0, W, H); c.font = "24px system-ui, sans-serif"; c.textBaseline = "middle";
+  const steps = trace ? trace.steps.slice(0, traceShown) : [];
+  steps.forEach(s => { if (BAND[s.phase]) { c.fillStyle = BAND[s.phase]; c.fillRect(X(s.t - 10), yTop, X(10) - X(0) + 1, y0 - yTop); } });
+  for (let v = 0; v <= 100; v += 25) {
+    c.strokeStyle = "#e3e7ed"; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, Y(v)); c.lineTo(x1, Y(v)); c.stroke();
+    c.fillStyle = "#5b6676"; c.textAlign = "right"; c.fillText(v + "%", x0 - 12, Y(v));
+  }
+  c.textAlign = "center";
+  for (let t = 0; t <= maxT; t += 500) c.fillText((t / 1000).toFixed(1) + " s", X(t), y0 + 26);
+  c.fillText("time since the button was pressed", (x0 + x1) / 2, y0 + 66);
+  const line = (key, color, scale) => { c.strokeStyle = color; c.lineWidth = 5; c.beginPath();
+    steps.forEach((s, i) => { const y = Y(Math.min(100, s[key] * scale)); i ? c.lineTo(X(s.t), y) : c.moveTo(X(s.t), y); }); c.stroke(); };
+  // a step number at the start of each coloured band
+  let seen = {}; c.font = "600 26px system-ui, sans-serif"; c.textAlign = "left";
+  const NUM = { fast: ["1", "#c2410c"], slow: ["2", "#1d4ed8"], press: ["3", "#15803d"], fired: ["4", "#7e22ce"] };
+  steps.forEach(s => { if (NUM[s.phase] && !seen[s.phase]) { seen[s.phase] = 1; c.fillStyle = NUM[s.phase][1]; c.fillText(NUM[s.phase][0], X(s.t) + 6, yTop - 22); } });
+  c.font = "24px system-ui, sans-serif";
+  line("v", "#1c2430", 100 / FULL_MM_S); line("env", "#dc2626", 1);
+  c.textAlign = "left"; c.fillStyle = "#1c2430"; c.fillRect(x0 + 10, 574, 40, 6); c.fillText("how fast the robot is moving", x0 + 62, 578);
+  c.fillStyle = "#dc2626"; c.fillRect(x0 + 520, 574, 40, 6); c.fillText("how much it is rocking", x0 + 572, 578);
+  const last = steps[steps.length - 1];
+  if (last && trace.fireT > 0 && last.t >= trace.fireT) {
+    c.strokeStyle = "#7e22ce"; c.lineWidth = 4; c.beginPath(); c.moveTo(X(trace.fireT), yTop); c.lineTo(X(trace.fireT), y0); c.stroke();
+    c.fillStyle = "#7e22ce"; c.fillText("fires here", X(trace.fireT) + 36, yTop - 22);
+  }
+}
+$("btnTry").onclick = function () {
+  const b = this; b.disabled = true;
+  const slowDis = +$("sSlow").value, settle = +$("sSettle").value;
+  trace = simulate({ slowDis, settle, sc: "normal" }); traceShown = 0; $("tryResult").textContent = "";
+  play(trace, () => { traceShown++; drawTrace(); }, () => {
+    b.disabled = false;
+    const hit = Math.round(trace.hitSpeed), rock = trace.rockAtFire, secs = (trace.fireT / 1000).toFixed(2);
+    const rockText = rock < 1 ? "almost none" : Math.round(rock) + "% of a full-speed hit";
+    $("tryResult").textContent = rock > 8 ? "It was still rocking when it fired." : rock > 2 ? "A little rocking was left." : "It was steady when it fired.";
+    const row = $("log").insertRow(1);
+    [slowDis + " mm", settle + " ms", hit + " mm a second", rockText, secs + " s"].forEach(v => { row.insertCell().textContent = v; });
+    while ($("log").rows.length > 7) $("log").deleteRow(7);
+  });
+};
+
+// ---------------------------------------------------------------------------
+// Part 4: when a step goes wrong
+// ---------------------------------------------------------------------------
+const VERDICT = {
+  normal: r => "It reached the bar, waited, and fired.",
+  arm: r => "It beeped and never moved, because the arm was in the catapult's way.",
+  block400: r => "The wheels stopped but the sensor still read about 400 mm, so it never got to the slow step. It gave up after 3 seconds and did not fire.",
+  block150: r => "It was already in the slow step when the wheels stopped. Stopped wheels count as being at the bar, so it fired from " + r.shortBy + " mm short.",
+  tall: r => "The sensor measured to the other robot, so the code thought that was the bar. It fired from " + r.shortBy + " mm short.",
+  blind: r => "The sensor never read 200 or less, so it never slowed down. It hit the bar at full speed, pushed until the 3 second limit and did not fire.",
+  cancel: r => "The wheels stopped and the driver has control again. It did not fire."
+};
+$("btnScen").onclick = function () {
+  const b = this, sc = document.querySelector("input[name=sc]:checked").value; b.disabled = true;
+  $("scenResult").textContent = "";
+  const sim = simulate({ slowDis: 200, settle: 600, sc });
+  play(sim, s => drawScene(sc2, s), () => {
+    b.disabled = false;
+    $("scenResult").textContent = "Result: " + sim.result + ". " + VERDICT[sc](sim);
+  });
+};
+document.querySelectorAll("input[name=sc]").forEach(r => r.onchange = function () {
+  const s = idle(); s.sc = this.value;
+  if (s.sc === "block400") s.stopX = 400; if (s.sc === "block150") s.stopX = 150;
+  if (s.sc === "tall") { s.stopX = 300; s.reading = START - 240; } if (s.sc === "blind") s.reading = 9999;
+  drawScene(sc2, s); $("scenResult").textContent = "";
+});
+drawScene(sc1, idle()); drawScene(sc2, idle()); drawTrace(); showSliders();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
