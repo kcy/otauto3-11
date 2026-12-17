@@ -24,23 +24,36 @@ bottom turns them into a file you can keep.</p>
 
 <!-- ------------------------------------------------------------------ -->
 <h2><span class="step">1 · See</span>The machine</h2>
-<p>Motors spin <b>forward</b> to pull the catapult back. A ratchet holds it. Motors spin <b>backward</b> for a
-moment and the ratchet lets go.</p>
+<p>The code calls it the catapult, but it works like a slingshot. Motors spin <b>forward</b> to pull the pouch back against the rubber bands.
+A ratchet holds it. Motors spin <b>backward</b> for a moment, the ratchet lets go, and the bands throw the bag.</p>
 
 <canvas id="machine" width="1640" height="700"></canvas>
+<div class="row">
+  <label class="slider">Launch angle <b id="vAngle">40°</b>
+    <input type="range" id="sAngle" min="15" max="70" step="1" value="40"></label>
+  <label class="slider">Rubber bands <b id="vBands">4</b>
+    <input type="range" id="sBands" min="1" max="8" step="1" value="4"></label>
+</div>
 <div class="row">
   <button id="btnCock">Cock</button>
   <button id="btnFire" class="ghost" disabled>Fire</button>
   <span class="pick">Speed:
     <button data-slow="1">Real</button><button data-slow="2">Half</button><button data-slow="4" class="on">Quarter</button></span>
-  <span class="saved">This is a cartoon. Your catapult looks different.</span>
+  <span id="shotResult" class="result"></span>
 </div>
 <div class="read">
   <div><span>Motors have turned</span><b id="rTravel">0°</b></div>
   <div><span>Motor speed</span><b id="rSpeed">0 rpm</b></div>
+  <div><span>Motors working at</span><b id="rEffort">0%</b></div>
   <div><span>Bands stretched</span><b id="rStretch">0°</b></div>
   <div><span>Time</span><b id="rTime">0.00 s</b></div>
 </div>
+<table class="log" id="shotLog">
+  <tr><th>Angle</th><th>Bands</th><th>Stretch reached</th><th>Hardest the motors worked</th><th>Flew</th><th>Highest point</th></tr>
+</table>
+<div class="model">This is a cartoon and a model. The pull follows the robot's real motor speeds when it has 4 bands, which is a guess at what your robot has.
+What more or fewer bands do to the motors, and how far the bag flies, are worked out from simple physics and are not measured from the robot.</div>
+<p>"Motors working at" shows how close the motors are to stalling. At 100% they cannot turn any further. On the real robot they reach about 55% at the end of a full pull.</p>
 <details>
   <summary>How many degrees are in a circle? (open if you want to know more)</summary>
   <p>A degree is a small slice of a turn. One full turn is <b>360 degrees</b>, written 360°. Half a turn is 180°. A quarter turn is 90°.</p>
@@ -67,6 +80,10 @@ That part is the <b>slack</b>. Then the bands start to stretch and the motors sl
 <div class="predict">
   <p>What does the cartoon get wrong about your catapult?</p>
   <textarea id="q3" data-q="What does the cartoon get wrong?" data-hint="The cartoon uses a string and spool, which is a guess. Trust him; ask which difference matters most for how the code works."></textarea>
+</div>
+<div class="predict">
+  <p>Experiment: change the angle and the number of bands, and fire a few shots. What does each one change? What happens with 8 bands, and why?</p>
+  <textarea id="q11" data-q="Angle and bands: what does each change? What happens with 8 bands?" data-hint="More bands store more energy, so the bag flies further, but the motors have to pull harder; in this model with 8 bands they stall before a full pull, so the shot is weaker than expected. Angle: around 45 degrees flies furthest, a low angle gives a flat fast shot, a high angle gives a tall short one. On the real robot a flat shot tended to skid off Level 3. The real motors reach about 55 percent of stall now. Ask what he would measure on the real robot before adding a band, and what else on the robot a new angle would affect."></textarea>
 </div>
 
 <!-- ------------------------------------------------------------------ -->
@@ -341,15 +358,19 @@ function wobble(r) { return (r() + r() + r() - 1.5) * 2 * 3; } // roughly +/- 3 
 // frac: what counts as "slowed down". Returns every 10 ms step.
 function simulate(o) {
   const r = rng(o.seed || 1), slack = o.slack, steps = [];
+  // Bands: 4 is taken to be what the robot has now. More bands pull harder on the motors in proportion.
+  const k = (o.bands || 4) / 4, LOAD0 = 1 - LOAD_RPM / FREE_RPM, LOAD1 = 1 - END_RPM / FREE_RPM;
   let t = 0, travel = 0, fastest = 0, slow = 0, load = -1, stillFor = 0, why = "";
   const targetTravel = o.method === "travel" && o.percent < 100 ? FULL_TRAVEL * o.percent / 100 : 0;
   const targetStretch = o.method === "stretch" && o.percent < 100 ? FULL_STRETCH * o.percent / 100 : 0;
   while (!why) {
     const real = Math.max(0, travel - slack);          // true band stretch
     let rpm;
-    if (real >= FULL_STRETCH) rpm = 0;                   // against the end stop
+    // How hard the motors are working, as a share of stalling: 0 when spinning freely, 1 when they cannot turn.
+    const effort = travel < slack ? 0 : Math.min(1, k * (LOAD0 + (LOAD1 - LOAD0) * real / FULL_STRETCH));
+    if (real >= FULL_STRETCH || effort >= 0.97) rpm = 0;   // against the end stop, or stalled by the bands
     else {
-      rpm = travel < slack ? FREE_RPM : LOAD_RPM - (LOAD_RPM - END_RPM) * real / FULL_STRETCH;
+      rpm = FREE_RPM * (1 - effort);
       rpm = Math.min(rpm, FREE_RPM * t / 150 + 5) + wobble(r);   // 150 ms to get going
       if (rpm < 0) rpm = 0;
     }
@@ -365,7 +386,7 @@ function simulate(o) {
     else if (t >= 300 && stillFor >= 250)   // stopped well short of the target = "short" (a weak shot)
       why = targetStretch && load >= 200 && travel - load < targetStretch - 30 ? "short" : "still";
     else if (t >= 4000) why = "timeout";
-    steps.push({ t, travel, rpm, stretch: Math.max(0, travel - slack), fastest, load });
+    steps.push({ t, travel, rpm, stretch: Math.max(0, travel - slack), fastest, load, effort });
   }
   const last = steps[steps.length - 1];
   return { steps, why, slack, load, stretch: last.stretch, travel: last.travel, ms: last.t };
@@ -375,86 +396,118 @@ function simulate(o) {
 // Part 1: the cartoon
 // ---------------------------------------------------------------------------
 const mc = $("machine").getContext("2d");
-let machine = { travel: 0, stretch: 0, rpm: 0, t: 0, slack: 680, fired: 0, busy: false, cocked: false };
+// The flight is simple physics in screen units: G pulls down, V0 is the launch speed of a full pull with 4 bands.
+const G = 1800, V0 = 1040, CM_PER_PX = 0.25, GROUND = 620;
+let machine = { travel: 0, stretch: 0, rpm: 0, effort: 0, t: 0, slack: 680, busy: false, cocked: false, bands: 4, fly: null, peakEffort: 0 };
+const trails = [];                                       // the paths of the last few shots, to compare
 
+function launcher() {                                    // where the parts are, for the angle on the slider
+  const th = +$("sAngle").value * Math.PI / 180, ux = Math.cos(th), uy = -Math.sin(th);
+  const bx = 250, by = 585;                              // the motors, at the back
+  return { th, ux, uy, bx, by, fx: bx + 430 * ux, fy: by + 430 * uy };   // fx, fy: the fork at the front
+}
 function drawMachine() {
-  const c = mc, W = 1640, H = 700, m = machine;
-  c.clearRect(0, 0, W, H);
-  c.lineCap = "round"; c.lineJoin = "round";
-  // The shapes are drawn pivot-on-the-left and then flipped, so the catapult
-  // throws to the RIGHT. Words are drawn afterwards, not flipped.
-  c.save(); c.translate(W, 0); c.scale(-1, 1);
-  c.fillStyle = "#e9ecf1"; c.fillRect(120, 520, 1400, 34);
-  const px = 820, py = 500, L = 480, up = 58, down = 14;
-  const ang = (up - (up - down) * m.stretch / FULL_STRETCH) * Math.PI / 180;
-  const tx = px + L * Math.cos(ang), ty = py - L * Math.sin(ang);
-  const bx = px + L * 0.55 * Math.cos(ang), by = py - L * 0.55 * Math.sin(ang);
-  const heat = m.stretch / FULL_STRETCH;
+  const c = mc, W = 1640, H = 700, m = machine, g = launcher();
+  c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round"; c.textBaseline = "middle"; c.textAlign = "center";
+  c.fillStyle = "#e9ecf1"; c.fillRect(40, GROUND, W - 80, 26);
+  // earlier shots, faint, then the newest
+  trails.forEach((tr, i) => { c.strokeStyle = i === trails.length - 1 ? "#5b6676" : "#cbd2dc"; c.lineWidth = 4; c.setLineDash([10, 12]);
+    c.beginPath(); tr.pts.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); c.setLineDash([]);
+    if (i === trails.length - 1 && tr.landX < W - 60) { c.fillStyle = "#5b6676"; c.font = "24px system-ui, sans-serif"; c.fillText(tr.cm + " cm", tr.landX, GROUND + 50); } });
+  // the frame: a rail from the motors up to the fork, and a leg under the fork
+  c.strokeStyle = "#cbd2dc"; c.lineWidth = 14; c.beginPath(); c.moveTo(g.fx, g.fy); c.lineTo(g.fx, GROUND); c.stroke();
+  c.strokeStyle = "#9aa5b4"; c.lineWidth = 16; c.beginPath(); c.moveTo(g.bx, g.by); c.lineTo(g.fx, g.fy); c.stroke();
+  // the pouch slides back along the rail as the bands stretch
+  const s = m.stretch / FULL_STRETCH, back = 50 + 330 * s, px = g.fx - back * g.ux, py = g.fy - back * g.uy;
+  const nx = -g.uy, ny = g.ux;                           // sideways to the rail
+  // rubber bands: from the two prongs of the fork to the pouch
+  const heat = s;
   c.strokeStyle = `rgb(${Math.round(190 + 50 * heat)}, ${Math.round(150 - 110 * heat)}, ${Math.round(60 - 30 * heat)})`;
-  c.lineWidth = 16 - 8 * heat;
-  c.beginPath(); c.moveTo(730, 170); c.lineTo(bx, by); c.stroke();
-  c.fillStyle = "#1c2430"; c.fillRect(710, 150, 40, 370);
-  c.strokeStyle = "#1c2430"; c.lineWidth = 22;
-  c.beginPath(); c.moveTo(px, py); c.lineTo(tx, ty); c.stroke();
-  c.beginPath(); c.arc(px, py, 20, 0, 7); c.fillStyle = "#1c2430"; c.fill();
-  c.save(); c.translate(tx, ty); c.rotate(-ang);
-  c.fillStyle = "#1c2430"; c.fillRect(-6, -44, 70, 18); c.fillRect(-6, -44, 14, 50);
-  if (m.fired === 0) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(6, -78, 54, 34, 10); c.fill(); }
-  c.restore();
-  if (m.fired > 0) {                                     // bag in the air, thrown over the pivot
-    const f = m.fired, fx = 1050 - 1010 * f, fy = 40 + 900 * (f - 0.3) * (f - 0.3);
-    c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(fx, fy, 54, 34, 10); c.fill();
+  c.lineWidth = 6 - 2.5 * heat;
+  for (let i = 0; i < m.bands; i++) {
+    const side = i % 2 ? 1 : -1, off = 22 + 7 * Math.floor(i / 2);
+    c.beginPath(); c.moveTo(g.fx + side * off * nx, g.fy + side * off * ny); c.lineTo(px + side * 8 * nx, py + side * 8 * ny); c.stroke();
   }
-  // motor spool; the string sags while there is slack
-  const sx = 1480, sy = 440, R = 62;
+  c.strokeStyle = "#1c2430"; c.lineWidth = 12;           // the fork
+  c.beginPath(); c.moveTo(g.fx - 44 * nx, g.fy - 44 * ny); c.lineTo(g.fx + 44 * nx, g.fy + 44 * ny); c.stroke();
+  // the string from the motors to the pouch: it sags while there is slack
   const slackLeft = Math.max(0, 1 - m.travel / m.slack);
-  c.strokeStyle = "#7a8798"; c.lineWidth = 5;
-  c.beginPath(); c.moveTo(tx, ty);
-  c.quadraticCurveTo((tx + sx) / 2, (ty + sy - R) / 2 + 230 * slackLeft, sx, sy - R); c.stroke();
-  c.fillStyle = "#fff"; c.strokeStyle = "#1c2430"; c.lineWidth = 8;
-  c.beginPath(); c.arc(sx, sy, R, 0, 7); c.fill(); c.stroke();
+  c.strokeStyle = "#7a8798"; c.lineWidth = 5; c.beginPath(); c.moveTo(g.bx, g.by);
+  c.quadraticCurveTo((g.bx + px) / 2 + 30 * slackLeft, (g.by + py) / 2 + 150 * slackLeft, px, py); c.stroke();
+  // the motors
+  c.fillStyle = "#fff"; c.strokeStyle = "#1c2430"; c.lineWidth = 8; c.beginPath(); c.arc(g.bx, g.by, 46, 0, 7); c.fill(); c.stroke();
   const rot = m.travel * Math.PI / 180;
-  c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + R * Math.cos(rot), sy + R * Math.sin(rot)); c.stroke();
+  c.beginPath(); c.moveTo(g.bx, g.by); c.lineTo(g.bx + 46 * Math.cos(rot), g.by + 46 * Math.sin(rot)); c.stroke();
+  // the pouch and the bag
+  c.save(); c.translate(px, py); c.rotate(-g.th);
+  c.fillStyle = "#1c2430"; c.fillRect(-12, -26, 12, 52);
+  if (!m.fly) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(2, -17, 54, 34, 10); c.fill(); }
   c.restore();
-  // words
-  c.fillStyle = "#5b6676"; c.font = "26px system-ui, sans-serif"; c.textAlign = "center";
-  c.fillText("rubber bands", W - 730, 130);
-  c.fillText("catapult arm", W - 1010, 596);
-  c.fillText("motors", W - 1480, 596);
+  if (m.fly) { c.fillStyle = "#f2c230"; c.beginPath(); c.roundRect(m.fly[0] - 27, m.fly[1] - 17, 54, 34, 10); c.fill(); }
+  // the angle, and the words
+  c.strokeStyle = "#5b6676"; c.lineWidth = 3; c.beginPath(); c.moveTo(g.bx + 60, g.by); c.lineTo(g.bx + 190, g.by); c.stroke();
+  c.beginPath(); c.arc(g.bx, g.by, 150, -g.th, 0); c.stroke();
+  c.fillStyle = "#5b6676"; c.font = "26px system-ui, sans-serif";
+  c.fillText($("sAngle").value + "\u00b0", g.bx + 200 * Math.cos(g.th / 2), g.by - 200 * Math.sin(g.th / 2));
+  c.fillText("motors", g.bx, GROUND + 50);
+  c.textAlign = "left"; c.fillText(m.bands + (m.bands === 1 ? " rubber band" : " rubber bands"), g.fx + 30, g.fy + 70); c.textAlign = "center";
   let phase = "released";
   if (m.busy && m.stretch <= 0) phase = "slack: motors turn, bands don't stretch";
   else if (m.busy) phase = "bands stretching: motors slow down";
   else if (m.cocked) phase = "cocked: the ratchet is holding it";
-  c.fillStyle = "#1c2430"; c.font = "600 30px system-ui, sans-serif"; c.fillText(phase, W / 2, 660);
+  c.fillStyle = "#1c2430"; c.font = "600 30px system-ui, sans-serif"; c.textAlign = "right"; c.fillText(phase, W - 60, 50);
   c.textAlign = "left";
-  $("rTravel").textContent = Math.round(m.travel) + "°";
+  $("rTravel").textContent = Math.round(m.travel) + "\u00b0";
   $("rSpeed").textContent = Math.round(m.rpm) + " rpm";
-  $("rStretch").textContent = Math.round(m.stretch) + "°";
+  $("rEffort").textContent = Math.round(m.effort * 100) + "%";
+  $("rStretch").textContent = Math.round(m.stretch) + "\u00b0";
   $("rTime").textContent = (m.t / 1000).toFixed(2) + " s";
 }
+function showLauncherSliders() {
+  $("vAngle").textContent = $("sAngle").value + "\u00b0"; $("vBands").textContent = $("sBands").value;
+  if (!machine.busy && !machine.cocked) machine.bands = +$("sBands").value;
+  drawMachine();
+}
+$("sAngle").oninput = showLauncherSliders; $("sBands").oninput = showLauncherSliders;
 
 $("btnCock").onclick = function () {
   if (machine.busy || machine.cocked) return;
-  const slack = REAL_SLACK[Math.floor(Math.random() * REAL_SLACK.length)];
-  machine = { travel: 0, stretch: 0, rpm: 0, t: 0, slack, fired: 0, busy: true, cocked: false };
-  $("btnCock").disabled = true;
-  const sim = simulate({ slack, method: "full", percent: 100, frac: 0.85, seed: Date.now() });
-  play(sim, s => { machine.travel = s.travel; machine.stretch = s.stretch; machine.rpm = s.rpm; machine.t = s.t; drawMachine(); },
-    () => { machine.busy = false; machine.cocked = true; machine.rpm = 0; $("btnFire").disabled = false; drawMachine(); });
+  const slack = REAL_SLACK[Math.floor(Math.random() * REAL_SLACK.length)], bands = +$("sBands").value;
+  machine = { travel: 0, stretch: 0, rpm: 0, effort: 0, t: 0, slack, busy: true, cocked: false, bands, fly: null, peakEffort: 0 };
+  $("btnCock").disabled = true; $("sBands").disabled = true; $("shotResult").textContent = "";
+  const sim = simulate({ slack, method: "full", percent: 100, frac: 0.85, seed: Date.now(), bands });
+  play(sim, s => { machine.travel = s.travel; machine.stretch = s.stretch; machine.rpm = s.rpm; machine.effort = s.effort; machine.t = s.t;
+      machine.peakEffort = Math.max(machine.peakEffort, s.effort); drawMachine(); },
+    () => { machine.busy = false; machine.cocked = true; machine.rpm = 0; $("btnFire").disabled = false; drawMachine();
+      if (machine.stretch < FULL_STRETCH - 10) $("shotResult").textContent = sim.why === "timeout"
+        ? "With " + bands + " bands the motors got so slow that the code's 4 second time limit stopped the pull at " + Math.round(machine.stretch) + "\u00b0 of stretch."
+        : "The motors stalled at " + Math.round(machine.stretch) + "\u00b0 of stretch. With " + bands + " bands they cannot pull any further."; });
 };
 $("btnFire").onclick = function () {
   if (!machine.cocked) return;
   machine.cocked = false; $("btnFire").disabled = true;
-  const from = machine.stretch, t0 = performance.now(), flight = 700 * slow;
-  function frame(now) {
-    const f = Math.min(1, (now - t0) / flight);
-    machine.stretch = from * Math.max(0, 1 - f * 6);     // the arm snaps up fast
-    machine.fired = Math.max(0.001, f);
+  const g = launcher(), from = machine.stretch, s = from / FULL_STRETCH;
+  const v = V0 * Math.sqrt(machine.bands / 4) * s;      // stored energy grows with the number of bands and with stretch squared
+  const vx = v * g.ux, vy = v * g.uy, h = GROUND - 17 - g.fy;
+  const flight = (-vy + Math.sqrt(vy * vy + 2 * G * h)) / G;              // seconds until it reaches the ground
+  const landX = g.fx + vx * flight, cm = Math.round((landX - g.fx) * CM_PER_PX);
+  const peakCm = Math.round((h + vy * vy / (2 * G)) * CM_PER_PX);
+  const trail = { pts: [], landX, cm }; trails.push(trail); if (trails.length > 4) trails.shift();
+  const t0 = performance.now(), ms = Math.max(200, flight * 1000);
+  (function frame(now) {
+    const f = Math.min(1, (now - t0) / (ms * slow)), t = f * flight;
+    machine.stretch = from * Math.max(0, 1 - f * 10);    // the pouch snaps forward
+    machine.fly = [g.fx + vx * t, g.fy + vy * t + G * t * t / 2]; trail.pts.push(machine.fly);
     drawMachine();
-    if (f < 1) requestAnimationFrame(frame);
-    else { machine.travel = 0; machine.t = 0; $("btnCock").disabled = false; drawMachine(); }
-  }
-  requestAnimationFrame(frame);
+    if (f < 1) { requestAnimationFrame(frame); return; }
+    const row = $("shotLog").insertRow(1);
+    [$("sAngle").value + "\u00b0", machine.bands, Math.round(from) + "\u00b0" + (from < FULL_STRETCH - 10 ? " (stopped short)" : ""),
+     Math.round(machine.peakEffort * 100) + "% of stalling", cm + " cm", peakCm + " cm"].forEach(x => { row.insertCell().textContent = x; });
+    while ($("shotLog").rows.length > 7) $("shotLog").deleteRow(7);
+    $("shotResult").textContent = "It flew " + cm + " cm and reached " + peakCm + " cm high" + (landX > 1640 ? " (off the edge of the picture)." : ".");
+    machine.travel = 0; machine.t = 0; machine.effort = 0; machine.fly = null;
+    $("btnCock").disabled = false; $("sBands").disabled = false; machine.bands = +$("sBands").value; drawMachine();
+  })(t0);
 };
 
 // ---------------------------------------------------------------------------
@@ -609,8 +662,7 @@ $("btnRun").onclick = function () {
   });
 };
 
-drawMachine(); drawDial(); drawBars(); drawSpeed();
-drawMachine(); drawDial(); drawBars(); drawSpeed();
+showLauncherSliders(); drawDial(); drawBars(); drawSpeed();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
