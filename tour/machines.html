@@ -209,10 +209,19 @@ function drawRobot() {
   c.fillStyle = col("catapult"); c.fillText("catapult", ox + 770, floor + 62);
   if (st.beep > 0) { c.fillStyle = "#dc2626"; c.font = "600 40px system-ui, sans-serif"; c.fillText("BEEP: arm in the way", W / 2, 70); }
 }
-// One loop moves everything a little toward where it was told to go.
-let lastT = performance.now();
+// The loop moves everything a little toward where it was told to go. It only
+// runs while something is moving, and it rests while you are typing in a box,
+// so the drawing never gets in the way of the rest of the page.
+let lastT = performance.now(), running = false;
+function moving() {
+  return st.driveV !== 0 || Math.abs(st.armGoal - st.arm) > 0.01 || Math.abs(st.catGoal - st.cat) > 0.001 ||
+         st.fly > 0 || st.conv !== 0 || st.beep > 0;
+}
+function wake() { if (!running) { running = true; lastT = performance.now(); requestAnimationFrame(tick); } }
 function tick(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000) / slow; lastT = now;
+  const typing = document.activeElement && document.activeElement.tagName === "TEXTAREA";
+  if (typing) { lastT = now; setTimeout(() => requestAnimationFrame(tick), 300); return; }
+  const dt = Math.min(0.12, (now - lastT) / 1000) / slow; lastT = now;
   st.x = Math.max(-200, Math.min(520, st.x + st.driveV * 160 * dt)); st.wheel += st.driveV * 160 * dt / 44;
   if (st.x <= -200 || st.x >= 520) st.driveV = 0;         // the cartoon's wall
   const up = st.armGoal > st.arm, rate = up && st.arm > 220 ? 100 : 250;   // the real arm also slows above 220 on the way up
@@ -222,7 +231,10 @@ function tick(now) {
   if (st.fly > 0) { st.fly += dt / 0.7; if (st.fly >= 1) st.fly = 0; }
   st.belt += st.conv * 5 * dt;
   if (st.beep > 0) st.beep = Math.max(0, st.beep - dt / 1.2);
-  drawRobot(); requestAnimationFrame(tick);
+  drawRobot();
+  if (!moving()) { running = false; return; }             // nothing left to move: stop until the next button press
+  const onlyBelt = st.driveV === 0 && st.fly === 0 && st.beep === 0 && Math.abs(st.armGoal - st.arm) < 0.01 && Math.abs(st.catGoal - st.cat) < 0.001;
+  if (onlyBelt) setTimeout(() => requestAnimationFrame(tick), 70); else requestAnimationFrame(tick);   // a running belt needs few frames
 }
 // The buttons, grouped by machine
 Object.keys(NAME).forEach(m => {
@@ -230,7 +242,7 @@ Object.keys(NAME).forEach(m => {
   const title = document.createElement("b"); title.textContent = NAME[m]; title.style.color = COLOR[m]; group.appendChild(title);
   VERBS.filter(v => v.m === m).forEach(v => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = v.label; b.style.borderColor = COLOR[m]; b.style.color = COLOR[m];
-    b.onclick = function () { st.active = m; v.go();
+    b.onclick = function () { st.active = m; v.go(); wake(); drawRobot();
       $("vButton").textContent = v.button; $("vCode").textContent = v.code; $("vWhat").textContent = v.what; };
     group.appendChild(b);
   });
@@ -266,7 +278,7 @@ PAIRS.forEach((p, i) => {
     document.querySelectorAll("#pairs button").forEach((x, k) => x.classList.toggle("on", k === i)); };
   $("pairs").appendChild(b);
 });
-drawMap(); requestAnimationFrame(tick);
+drawMap(); drawRobot();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
